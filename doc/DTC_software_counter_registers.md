@@ -64,5 +64,5 @@ request (the late tail of an earlier answer); bit 22 is that sticky flag.
 |----------|--------------------------|-------------------------------------------------------------------|
 | `0x9154` | RAWDATA_PART_ID_LOCAL_MAC| Partition ID / Local MAC / DTC ID; byte [7:0] = self EVB address   |
 | `0x9158` | RAWDATA_NUM_EVB_NODES    | [31:16] TX dead time, [15:8] start (base) node, [7:0] num nodes    |
-| `0x915C` | EVB_PACKET_CONTROL       | [31:16] idle packet words, [15:8] inter-packet gap, [7:0] delay offset (feeds EVB3 `loopbackCalibratedOffset` marker delay) |
+| `0x915C` | EVB_PACKET_CONTROL       | [31:16] idle packet words, [15:8] inter-packet gap, [7:0] not used, reads 0 (up to bitfile `0xd6112399` this was the marker delay; the marker delay is now `0x92B8` [8:0]) |
 | `0x9160` | EVB_STATS                | Indirect stats BRAM access — see [EVB3_software_status_registers.md](EVB3_software_status_registers.md) |

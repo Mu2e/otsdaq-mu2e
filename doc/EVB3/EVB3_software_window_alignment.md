@@ -8,9 +8,13 @@ what differs on `0xd6112399` and earlier. All DTCs of a cluster must run the sam
 
 ## What a send window is
 Each DTC sends to one destination per window and steps to the next destination when the window ends. All DTCs must
-open their windows together. A window is a number of clock-marker gaps (one gap is about 262 transmit clocks of 6.2 ns):
+open their windows together. A window is a number of clock-marker gaps. In transmit clocks of 6.206 ns:
 
-| markers per window | window W | a full window carries |
+**W = markers per window x CFO ticks x 25 / 6.206** (CFO ticks = CFO `0x915C`, the clock-marker spacing in 25 ns ticks)
+
+At the settings in use (3 markers, 62 ticks) W = 749.3 clocks. The table is for 65 ticks (one gap about 262 clocks):
+
+| markers per window | window W at 65 ticks | a full window carries (65 ticks) |
 |---|---|---|
 | 4 | about 1047 clocks | 4 frames and a short one, about 824 words |
 | 3 | about 785 clocks | 3 frames and a short one, about 598 words |
@@ -60,7 +64,7 @@ Row read: write `0x9160` = (0x6 << 5) | source offset, read `0x9160` twice, keep
 transmit clocks. The row at DTC B for source A = how much later A's windows open than B's, plus the travel time
 through the switch.
 
-For a pair A, B, with W = the window length in clocks (table above; use 1047, 785 or 523.5):
+For a pair A, B, with W = the window length in clocks from the formula above (749.3 at 3 markers and 62 ticks; 1047, 785 or 523.5 only at 65 ticks):
 - a = row for source A read at B; b = row for source B read at A
 - travel time T = ((a + b) mod W) / 2
 - offset = (a - T), folded into -W/2 .. +W/2 = clocks by which A's windows open LATER than B's
@@ -71,7 +75,7 @@ Rules for a good number:
 - Reads after the last event count the same as reads during data, as long as they come before the next SoftReset.
 - The formula cannot tell T from T + W/2. Check on a few sets of three DTCs:
   offset(A,B) + offset(B,C) + offset(C,A), folded, must be near 0. If it is near +-W/2, add W/2 to T and recompute.
-  Measured travel time on the hardware switch: 137.5 to 138 clocks. With 2 markers W/2 is 262, still above it.
+  Measured travel time on the hardware switch: 137.5 to 138 clocks. W/2 must stay above it (3 markers at 62 ticks: 374.6).
 
 ## Procedure after every bitfile load, recabling, or change of the DTC list
 1. Write `0x9178` (the value to be used) on all DTCs. Write `0x92B8` = 0 on all DTCs.
