@@ -2,6 +2,8 @@
 #define _ots_DTCFrontEndInterface_h_
 
 #include <array>
+#include <atomic>
+#include <deque>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -251,6 +253,13 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 		// deltas here; the report prints accumulated + (end - last snapshot)
 		std::array<std::atomic<uint64_t>, 15>              evbStallAccumulated_{};
 		std::chrono::time_point<std::chrono::steady_clock> evbStallLastSnapshotTime_;
+		// send window offset row (stats type 0x6 via 0x9160) read every 5 s while data flows:
+		// (seconds since the first data, one value per DTC of the cluster); cleared when the
+		// next run's data starts, only the most recent evbOffsetRowSnapshotLimit_ are kept
+		static constexpr size_t                                  evbOffsetRowSnapshotLimit_ = 240;
+		std::mutex                                               evbOffsetRowLock_;
+		std::deque<std::pair<double, std::vector<int32_t>>>      evbOffsetRowSnapshots_;
+		std::chrono::time_point<std::chrono::steady_clock>       evbOffsetRowLastSnapshotTime_;
 
 		uint64_t                                           totalSubeventBytesTransferred_;
 		std::chrono::time_point<std::chrono::steady_clock> transferStartTime_,
@@ -342,12 +351,15 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 	    (unsigned int)-1;  // which subsystem-iteration this DTC configures in; -1 = not yet decided
 	bool rtfPhaseEdgeRetried_ = false;
 	std::string
-	                        rtfPhaseEdgeRetryDetail_;  // populated when edge-flip retry runs, included in error if verify still fails
-	int                     dtc_location_in_chain_ = -1;
-	unsigned int            runningCallCount_      = 0;
-	unsigned int            roc_mask_              = 0;
-	unsigned int            roc_emulated_mask_     = 0;
-	bool                    has_real_roc_flow_     = false;
+	             rtfPhaseEdgeRetryDetail_;  // populated when edge-flip retry runs, included in error if verify still fails
+	int          dtc_location_in_chain_ = -1;
+	unsigned int runningCallCount_      = 0;
+	// start(): set when the last start step is done; running() then resumes the
+	// Slow Controls workloop that start() paused
+	std::atomic<bool>       resumeSlowControlsWhenRunning_{false};  // start() and running() are different threads
+	unsigned int            roc_mask_          = 0;
+	unsigned int            roc_emulated_mask_ = 0;
+	bool                    has_real_roc_flow_ = false;
 	std::string             real_roc_flow_reason_;
 	bool                    enable_roc_configure_step_ = false;  ///< from DTCInterfaceTable EnableROCConfigureStep; gates only DCS ROC configure/start, not link/emulator setup
 	bool                    emulate_cfo_               = true;
@@ -441,9 +453,12 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 	void SetDTCIdAndEVBInfo(__ARGS__);
 	void EVBInit(__ARGS__);
 	void EVBStatus(__ARGS__);
+	void EVBTimingChainReadout(__ARGS__);
 	void ExerciseLink7Reset(__ARGS__);
 	void SetEVBStartGateIgnoreMask(__ARGS__);
 	void SetupEVBIdlePackets(__ARGS__);
+	void EVBMarkerDelayReadOrSet(__ARGS__);
+	void EVBPlanningGapReadOrSet(__ARGS__);
 
 	// void 								ResetEVBLinkRx						(__ARGS__);
 	// void 								ResetEVBLinkTx						(__ARGS__);
