@@ -364,9 +364,11 @@ spack load --first gcc@13.1.0
 spack compiler find
 
 spack env activate ${env_to_activate}
-pushd $Base
-spack mpd select .
-popd
+if [ -d $Base/srcs ];then
+  pushd $Base
+  spack mpd select .
+  popd
+fi
 
 # ninja is installed by Spack but is not on the PATH of the environment view; mb needs it for 'ninja install'
 if [ -x $Base/local/.spack-env/view/bin/ninja ]; then
