@@ -4612,13 +4612,6 @@ void CFOFrontEndInterface::handleDetachedSubevent(
 
 	++(threadStruct->subeventsCount_);
 
-	if(subevent->GetEventRecord().event_mode == 0)
-		++(threadStruct->nullEventCount_);
-	else if(subevent->GetEventMode().isOnSpillFlagSet())
-		++(threadStruct->onSpillCount_);
-	else
-		++(threadStruct->offSpillCount_);
-
 #if 1
 	// check the subevent tag window
 	if(threadStruct->nextEventWindowTag_ !=
@@ -4798,9 +4791,6 @@ try
 		threadStruct->error_                    = "";
 		threadStruct->subeventsCount_           = 0;
 		threadStruct->mismatchedEventTagsCount_ = 0;
-		threadStruct->onSpillCount_             = 0;
-		threadStruct->offSpillCount_            = 0;
-		threadStruct->nullEventCount_           = 0;
 		threadStruct->mismatchedEventTagJumps_.clear();
 		threadStruct->offspillEventsCount_ = 0;
 		threadStruct->onspillEventsCount_ = 0;
@@ -4891,9 +4881,6 @@ try
 						threadStruct->error_                    = "";
 						threadStruct->subeventsCount_           = 0;
 						threadStruct->mismatchedEventTagsCount_ = 0;
-						threadStruct->onSpillCount_             = 0;
-						threadStruct->offSpillCount_            = 0;
-						threadStruct->nullEventCount_           = 0;
 						threadStruct->mismatchedEventTagJumps_.clear();
 						threadStruct->offspillEventsCount_ = 0;
 						threadStruct->onspillEventsCount_ = 0;
@@ -4979,21 +4966,12 @@ try
 			lastMetricTime = std::chrono::steady_clock::now();
 			if(metricMan && metricMan->Running())
 			{
-<<<<<<< HEAD
-				sendEventsMetric(
-				    "CFO On-Spill Events", threadStruct->onSpillCount_, lastOnSpill);
-				sendEventsMetric(
-				    "CFO Off-Spill Events", threadStruct->offSpillCount_, lastOffSpill);
-				sendEventsMetric(
-				    "CFO Null Events", threadStruct->nullEventCount_, lastNull);
-=======
 				const uint64_t nullCount = threadStruct->nullEventsCount_;
 				const uint64_t offCount  = threadStruct->offspillEventsCount_;
 				sendEventsMetric("CFO On-Spill Events", threadStruct->onspillEventsCount_, lastOnSpill);
 				// same meaning as the CFODataReceiver metric: Off-Spill without null events
 				sendEventsMetric("CFO Off-Spill Events", offCount >= nullCount ? offCount - nullCount : 0, lastOffSpill);
 				sendEventsMetric("CFO Null Events", nullCount, lastNull);
->>>>>>> develop
 			}
 		}
 
