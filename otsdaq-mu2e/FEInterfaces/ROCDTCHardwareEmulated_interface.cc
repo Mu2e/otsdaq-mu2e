@@ -77,9 +77,7 @@ void ROCDTCHardwareEmulated::universalBlockRead(char*        address,
 
 //==================================================================================================
 int ROCDTCHardwareEmulated::readInjectedPulseTimestamp()
-{
-	return this->readRegister(12);
-}
+{ return this->readRegister(12); }
 
 //==================================================================================================
 void ROCDTCHardwareEmulated::writeDelay(uint16_t delay)
