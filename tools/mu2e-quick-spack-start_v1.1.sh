@@ -333,7 +333,7 @@ if [[ ${opt_develop:-0} -eq 1 ]];then
         fi
     fi
     if [[ ${opt_otsdaq:-0} -eq 1 ]] ; then
-        for pkg in otsdaq otsdaq-utilities otsdaq-components otsdaq-epics otsdaq-artdaqinterface otsdaq-suite;do
+        for pkg in otsdaq otsdaq-artdaqinterface otsdaq-utilities otsdaq-utilities-web otsdaq-components otsdaq-epics otsdaq-suite;do
             checkout_package $pkg art-daq
         done
     fi
@@ -361,6 +361,7 @@ export SPACK_USER_CACHE_PATH=$Base/.spack-cache
 source $spackdir/share/spack/setup-env.sh
 
 spack load --first gcc@13.1.0
+spack load --first ninja
 spack compiler find
 
 spack env activate ${env_to_activate}
