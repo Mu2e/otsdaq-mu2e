@@ -364,9 +364,16 @@ spack load --first gcc@13.1.0
 spack compiler find
 
 spack env activate ${env_to_activate}
-pushd $Base
-spack mpd select .
-popd
+if [ -d $Base/srcs ];then
+  pushd $Base
+  spack mpd select .
+  popd
+fi
+
+# ninja is installed by Spack but is not on the PATH of the environment view; mb needs it for 'ninja install'
+if [ -x $Base/local/.spack-env/view/bin/ninja ]; then
+  export PATH=$Base/local/.spack-env/view/bin:\$PATH
+fi
 
 if [ -d $Base/local/install ]; then
   export PATH=$Base/local/install/bin:\$PATH
@@ -463,6 +470,10 @@ if [[ ${opt_develop:-0} -eq 1 ]];then
         spack mpd new-project --force -y --name tdaq-develop -C gcc${gccver:+@${gccver}} cxxstd=20 generator=ninja
     fi
     spack env activate tdaq-develop
+    # the MPD project is selected for each shell, so select it here or the build fails with "Project 'None' not supported"
+    pushd $Base
+    spack mpd select .
+    popd
 
     spack mpd build --clean -j $BUILD_J && spack mpd install
     installStatus=$?

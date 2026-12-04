@@ -10,7 +10,7 @@ cmake_minimum_required (VERSION 3.19 FATAL_ERROR)
 
 find_package(cetmodules 3.19.02 REQUIRED)
 
-project(otsdaq-mu2e VERSION 11.05.00)
+project(otsdaq-mu2e VERSION 11.06.00)
 
 include(CetCMakeEnv)
 cet_cmake_env()
@@ -68,6 +68,7 @@ endif()
 #cet_report_compiler_flags()
 
 find_package(otsdaq 2.06.08 REQUIRED EXPORT)
+find_package(otsdaq-artdaqinterface 1.00.00 REQUIRED EXPORT)
 find_package(otsdaq-components 2.06.08 REQUIRED EXPORT)
 find_package(artdaq-mu2e 1.05.02 REQUIRED EXPORT)
 find_package(PostgreSQL 13.2 REQUIRED)
