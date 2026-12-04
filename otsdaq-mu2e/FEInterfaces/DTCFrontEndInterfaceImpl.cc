@@ -2036,6 +2036,62 @@ void DTCFrontEndInterface::createROCs(void)
 }  // end createROCs()
 
 //==================================================================================================
+// recordROCFirmwareVersion
+//	Called as each ROC is configured (link ready): the ROC's own getFirmwareVersion() is read once
+//	and kept for the run record (getRunConditions). A ROC type without a version read is recorded
+//	as unavailable, never failing the Configure.
+void DTCFrontEndInterface::recordROCFirmwareVersion(const std::string& rocUID, ROCCoreVInterface& roc)
+{
+	try
+	{
+		rocFirmwareVersions_[rocUID] = roc.getFirmwareVersion();
+	}
+	catch(const std::exception& e)
+	{
+		rocFirmwareVersions_[rocUID] = std::string("unavailable: ") + e.what();
+	}
+}  // end recordROCFirmwareVersion()
+
+//==================================================================================================
+// getRunConditions
+//	{<firmware identity cached at Configure>, "dtc_id": ..., "link_enables": ..., "rocs": {"<ROC UID>":
+//	{"firmware_version": ...}, ...}}, recorded with each run by the Gateway's Run Info plugin.
+std::string DTCFrontEndInterface::getRunConditions(void)
+{
+	std::string runConditionsJson = CFOandDTCCoreVInterface::getRunConditions();
+	if(runConditionsJson.empty())
+		return "";  //not configured yet
+
+	std::string dtcMembers = "";
+	try
+	{
+		dtcMembers += ", \"dtc_id\": \"" + std::to_string(getDTC()->ReadDTCID()) + "\"";
+		std::stringstream linkEnables;
+		linkEnables << "0x" << std::hex << getDTC()->ReadLinkEnabledData();
+		dtcMembers += ", \"link_enables\": \"" + linkEnables.str() + "\"";
+	}
+	catch(const std::exception& e)
+	{
+		dtcMembers += ", \"dtc_registers\": \"unavailable: " +
+		              StringMacros::escapeJSONStringEntities(e.what()) + "\"";
+	}
+
+	if(rocFirmwareVersions_.size())
+	{
+		std::string rocsJson = "";
+		for(const auto& [rocUID, firmwareVersion] : rocFirmwareVersions_)
+			rocsJson += (rocsJson.size() ? ", " : "") + std::string("\"") +
+			            StringMacros::escapeJSONStringEntities(rocUID) +
+			            "\": {\"firmware_version\": \"" +
+			            StringMacros::escapeJSONStringEntities(firmwareVersion) + "\"}";
+		dtcMembers += ", \"rocs\": {" + rocsJson + "}";
+	}
+
+	// insert the DTC members before the closing brace of the core JSON object
+	return runConditionsJson.substr(0, runConditionsJson.rfind('}')) + dtcMembers + "}";
+}  // end getRunConditions()
+
+//==================================================================================================
 void DTCFrontEndInterface::configure(void)
 try
 {
@@ -2046,6 +2102,8 @@ try
 	if(isFirstIteration())
 	{
 		recordTimeAlive();
+		cacheFirmwareRunConditions();
+		rocFirmwareVersions_.clear();  //refilled as each ROC is configured
 		resetConfigPhase();
 		configSubsystemIterationTurn_ = (unsigned int)-1;
 		timing_chain_first_substep_   = -1;
@@ -2746,6 +2804,7 @@ void DTCFrontEndInterface::configureCommon(void)
 				__FE_SS_THROW__;
 			}
 			roc.second->checkExpectedFirmwareVersion();
+			recordROCFirmwareVersion(roc.first, *roc.second);
 			roc.second->configure();
 		}  //end roc configure loop
 	}
@@ -3563,7 +3622,12 @@ void DTCFrontEndInterface::configureEventBuildingMode(int step)
 							__FE_SS_THROW__;
 						}
 						if(!linkEmulated)  //no real ROC firmware behind an emulated link
+						{
 							roc.second->checkExpectedFirmwareVersion();
+							recordROCFirmwareVersion(roc.first, *roc.second);
+						}
+						else
+							rocFirmwareVersions_[roc.first] = "emulated link";
 					}
 
 					roc.second->configure();
