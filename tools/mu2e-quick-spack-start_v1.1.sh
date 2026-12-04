@@ -333,7 +333,7 @@ if [[ ${opt_develop:-0} -eq 1 ]];then
         fi
     fi
     if [[ ${opt_otsdaq:-0} -eq 1 ]] ; then
-        for pkg in otsdaq otsdaq-utilities otsdaq-components otsdaq-epics otsdaq-suite;do
+        for pkg in otsdaq otsdaq-artdaqinterface otsdaq-utilities otsdaq-utilities-web otsdaq-components otsdaq-epics otsdaq-suite;do
             checkout_package $pkg art-daq
         done
     fi
