@@ -169,18 +169,6 @@ for subsystem in "${SUBSYSTEMS[@]}"; do
         cp "$ARTDAQ_VARS_SRC" "$USER_DATA/ServiceData/"
     fi
 
-    # Copy stm_setup.sh into the area root (setup_ots.sh sources it for stm subsystems)
-    if [ "$subsystem" == "stm" ] || [ "$subsystem" == "stm_readout" ]; then
-        STM_SETUP_SRC="srcs/otsdaq-mu2e-stm/stm_spack_requirements/stm_setup.sh"
-        if [ -e stm_setup.sh ]; then
-            echo "Keeping existing stm_setup.sh"
-        elif [ -f "$STM_SETUP_SRC" ]; then
-            cp "$STM_SETUP_SRC" stm_setup.sh
-        else
-            echo "WARNING: $STM_SETUP_SRC not found; setup_ots.sh $subsystem will fail without stm_setup.sh"
-        fi
-    fi
-
     # Copy security.dat
     SECURITY_SRC="otsdaq-mu2e-config/Data_${subsystem}/ServiceData/OtsWizardData/security.dat"
     if [ -f "$SECURITY_SRC" ]; then
