@@ -56,6 +56,9 @@ class CFOandDTCCoreVInterface : public FEVInterface
 	virtual mu2edev*                     getDevice(void)             = 0;
 	virtual DTCLib::CFOandDTC_Registers* getCFOandDTCRegisters(void) = 0;
 
+	/// firmware identity cached at Configure (cacheFirmwareRunConditions), recorded with each run
+	virtual std::string getRunConditions(void) override;
+
 	// DTC specific items
 	//----------------
 	// void  								configureJitterAttenuator	(void);
@@ -71,6 +74,7 @@ class CFOandDTCCoreVInterface : public FEVInterface
 	void     recordTimeAlive();
 	void     testAndUpdateTimeAlive(const std::string& transitionName);
 	void     testRTFClockInEventBuildingMode(const std::string& transitionName);
+	void     cacheFirmwareRunConditions(void);  ///< re-reads the firmware identity into runConditions_ (first iteration of every Configure)
 
 	/// UIDs of enabled FE interfaces of the given plugin type in this subsystem's config tree
 	/// (FE macros can only reach FEs in the same subsystem, so this is also the reach of the CFO).
@@ -109,6 +113,8 @@ class CFOandDTCCoreVInterface : public FEVInterface
 	std::string operatingMode_         = "";
 	uint32_t    lastTimeAliveValue_    = 0;
 	time_t      lastTimeAliveReadTime_ = 0;  // only re-read if >= +2 seconds have elapsed
+
+	std::map<std::string /*field*/, std::string /*value*/> runConditions_;  // firmware identity, replaced at every Configure
 
 	unsigned int configPhaseBaseIteration_ = (unsigned int)-1;
 

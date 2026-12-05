@@ -45,14 +45,15 @@ uint32_t readEVBBufferTestStatus(DTCLib::DTC* dtc)
 {
 	if(!dtc)
 		throw std::runtime_error("Cannot check EVB 0x9370: DTC is not initialized");
-	uint32_t  value = 0;
-	const int error = dtc->GetDevice()->read_register(
-	    DTCLib::DTC_Register_EventBuilderErrorFlags, 100, &value);
-	if(error != 0)
+	try
+	{
+		return dtc->ReadEventBuilderErrorFlagsRaw();
+	}
+	catch(const std::exception& readError)
+	{
 		throw std::runtime_error("DTC " + dtc->getDeviceUID() +
-		                         ": cannot check EVB 0x9370; read error " +
-		                         std::to_string(error));
-	return value;
+		                         ": cannot check EVB 0x9370; " + readError.what());
+	}
 }
 
 // Sticky 0x9370 bits that are known checker/build defects on specific bitfiles and must
@@ -77,7 +78,14 @@ uint32_t evbKnownDefectMask(DTCLib::DTC* dtc)
 	if(!dtc)
 		return 0;
 	uint32_t designDate = 0;
-	dtc->GetDevice()->read_register(0x9004, 100, &designDate);
+	try
+	{
+		designDate = dtc->ReadDesignDateRaw();
+	}
+	catch(...)
+	{
+		designDate = 0;  //a failed read counts as an unknown build, as before
+	}
 	switch(designDate)
 	{
 	case 0xd6091797:  // Sep-17
@@ -105,7 +113,14 @@ bool evbHasRetransmission(DTCLib::DTC* dtc)
 	constexpr uint32_t sixRocFlag               = 0x80u;
 	constexpr uint32_t firstRetransmissionBuild = 0xd6100291u;
 	uint32_t           designDate               = 0;
-	dtc->GetDevice()->read_register(0x9004, 100, &designDate);
+	try
+	{
+		designDate = dtc->ReadDesignDateRaw();
+	}
+	catch(...)
+	{
+		designDate = 0;  //a failed read counts as an unknown build, as before
+	}
 	return (designDate & ~sixRocFlag) >= (firstRetransmissionBuild & ~sixRocFlag);
 }
 
@@ -124,7 +139,14 @@ bool evbResendsCutFrames(DTCLib::DTC* dtc)
 	constexpr uint32_t comparableBits           = 0x0FFFFF7Fu;
 	constexpr uint32_t firstCutFrameResendBuild = 0xd6110998u;
 	uint32_t           designDate               = 0;
-	dtc->GetDevice()->read_register(0x9004, 100, &designDate);
+	try
+	{
+		designDate = dtc->ReadDesignDateRaw();
+	}
+	catch(...)
+	{
+		designDate = 0;  //a failed read counts as an unknown build, as before
+	}
 	return (designDate & comparableBits) >= (firstCutFrameResendBuild & comparableBits);
 }
 
@@ -147,16 +169,18 @@ std::string formatEVBRetransmission(DTCLib::DTC*       dtc,
 {
 	std::ostringstream o;
 	peersRequestingResend = 0;
-	uint32_t  resendCount = 0;
-	const int readError   = dtc->GetDevice()->read_register(
-        DTCLib::DTC_Register_EVBResendCount, 100, &resendCount);
-	if(readError != 0)
-		o << indent << "0x9174 read error " << readError << "\n";
-	else
+	try
+	{
+		const uint32_t resendCount = dtc->ReadEVBResendCountRaw();
 		o << indent << "Resends requested by this RX (0x9174[15:0]): "
 		  << dtc->ReadEVBResendsRequested(resendCount) << "\n"
 		  << indent << "Resends served by this TX (0x9174[31:16]):   "
 		  << dtc->ReadEVBResendsServed(resendCount) << "\n";
+	}
+	catch(const std::exception& readError)
+	{
+		o << indent << "0x9174 read error " << readError.what() << "\n";
+	}
 
 	const uint8_t startNode = dtc->ReadEVBStartNode();
 	const uint8_t numNodes =
@@ -369,34 +393,10 @@ std::string requireEVBBufferTestReady(DTCLib::DTC* dtc, uint32_t operatorIgnoreM
 // 0x9118 bit 7 is a LEVEL that restarts the link-7 TX/RX start-up sequencers (0x9138 bits
 // 15/31); the GT reset-done bits and PLL stay up.  SoftReset zeroes 0x9118 (bench-verified
 // 2026-09-24), but software still clears it explicitly.  Bits 6:0 are live ROC-link resets,
-// so every write is read-modify-write.
-constexpr uint16_t kRegDesignVersion   = 0x9004;
-constexpr uint16_t kRegDTCControl      = 0x9100;
-constexpr uint16_t kRegJitterAttenuatorCSR = 0x9308;
-constexpr uint16_t kRegSERDESLoopback  = 0x9108;
-constexpr uint16_t kRegLinkEnable      = 0x9114;
-constexpr uint16_t kRegSERDESReset     = 0x9118;
-constexpr uint16_t kRegSERDESPLLLocked = 0x9128;
-constexpr uint16_t kRegSERDESResetDone = 0x9138;
-constexpr uint16_t kRegSERDESRXCDRLock = 0x9140;
-constexpr uint16_t kRegEVBErrorFlags   = 0x9370;
-constexpr uint16_t kRegFireFlyStatus   = 0x93A0;
+// so every write is read-modify-write (DTC_Registers::SetEVBLinkSERDESReset).
+// Registers are read through named mu2e-pcie-utils functions (DTC_Registers::Read...Raw).
 constexpr uint32_t kLink7ResetDoneMask = 0x80808080;  // 0x9138 bits 7, 15, 23, 31
 constexpr uint32_t kLink7Bit           = 1u << 7;
-
-uint32_t readReg(DTCLib::DTC* dtc, uint16_t addr)
-{
-	uint32_t  v   = 0;
-	const int err = dtc->GetDevice()->read_register(addr, 100, &v);
-	if(err)
-	{
-		std::stringstream ss;
-		ss << "read_register(0x" << std::hex << addr << ") failed, error " << std::dec
-		   << err;
-		throw std::runtime_error(ss.str());
-	}
-	return v;
-}
 
 // 0x9268 (EVB TX rewind diag) decoded for the buffer-test log: the hw agent wants it at the
 // first poll after the emulators start and again at the end of the run, on every DTC.
@@ -406,7 +406,7 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 	try
 	{
 		const uint32_t txRewindDiag =
-		    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBTxRewindDiag));
+		    dtc->ReadEVBTxRewindDiagRaw();
 		// Layout from bitfile 0xd6110594 on (hw agent 2026-11-05): [31:16] drift at the last
 		// position mismatch (bit 15 set = last-word check, clear = header check; [14:0] side-band
 		// index minus expected, two's complement: +n = n words skipped, -n = n words repeated),
@@ -422,7 +422,7 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 		          << ((driftField & 0x8000) ? "last-word" : "header") << " check, mismatches "
 		          << ((txRewindDiag >> 8) & 0xFF) << ", acks/rewinds refused " << (txRewindDiag & 0xFF) << ")";
 		const uint32_t slotHealth =
-		    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBSlotHealth));
+		    dtc->ReadEVBSlotHealthRaw();
 		formatted << "; 0x9260 = 0x" << std::hex << std::setw(8) << std::setfill('0') << slotHealth
 		          << std::dec << std::setfill(' ') << " (sticky " << ((slotHealth >> 31) & 1)
 		          << ", stale-inventory events [30:16] = " << ((slotHealth >> 16) & 0x7FFF)
@@ -430,7 +430,7 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 		          << ", slot clears [7:0] = " << (slotHealth & 0xFF) << ")";
 		// 0x926C EVB_PATTERN_WATCH and 0x9270 EVB_RX_POS_GAP (hw agent 2026-11-05, both SoftReset-cleared)
 		const uint32_t patternWatch =
-		    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBPatternWatch));
+		    dtc->ReadEVBPatternWatchRaw();
 		formatted << "; 0x926C = 0x" << std::hex << std::setw(8) << std::setfill('0') << patternWatch
 		          << std::dec << std::setfill(' ') << " (non-consecutive words: write "
 		          << ((patternWatch >> 24) & 0xFF) << " / read " << ((patternWatch >> 16) & 0xFF)
@@ -438,14 +438,14 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 		          << ", sticky write " << ((patternWatch >> 2) & 1) << " read " << ((patternWatch >> 1) & 1)
 		          << " wire " << (patternWatch & 1) << ")";
 		const uint32_t rxPosGap =
-		    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBRxPosGap));
+		    dtc->ReadEVBRxPosGapRaw();
 		formatted << "; 0x9270 = 0x" << std::hex << std::setw(8) << std::setfill('0') << rxPosGap
 		          << std::dec << std::setfill(' ') << " (data frames refused ahead of position [31:16] = "
 		          << ((rxPosGap >> 16) & 0xFFFF) << ", idle frames ahead asking resend [15:0] = "
 		          << (rxPosGap & 0xFFFF) << ")";
 		// 0x9274 (0xd61105a3, hw agent 2026-11-06): repeated frames refused by the receiver
 		const uint32_t rxRepeatRefusal =
-		    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBRxRepeatRefusal));
+		    dtc->ReadEVBRxRepeatRefusalRaw();
 		formatted << "; 0x9274 = 0x" << std::hex << std::setw(8) << std::setfill('0') << rxRepeatRefusal
 		          << std::dec << std::setfill(' ') << " (data frames refused as repeats [31:16] = "
 		          << ((rxRepeatRefusal >> 16) & 0xFFFF) << ", sequence gaps in order [15:8] = "
@@ -453,11 +453,11 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 		          << ")";
 		// 0x9264 and 0x9174 so the one line carries every register the hw agent asks for
 		const uint32_t rxBadEnd =
-		    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBRxBadEnd));
+		    dtc->ReadEVBRxBadEndRaw();
 		const uint32_t resendCount =
-		    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBResendCount));
+		    dtc->ReadEVBResendCountRaw();
 		// hw agent 2026-11-09: the layout of 0x9264 depends on the bitfile of this DTC
-		const uint32_t designDate = readReg(dtc, kRegDesignVersion);
+		const uint32_t designDate = dtc->ReadDesignDateRaw();
 		formatted << "; 0x9264 = 0x" << std::hex << std::setw(8) << std::setfill('0') << rxBadEnd
 		          << std::dec << std::setfill(' ') << " ("
 		          << DTCLib::DTC_Registers::FormatEVBRxBadEndText(
@@ -469,8 +469,8 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 		// hw agent 2026-11-10: 0x9100 (bit 9 = punched clock enable to the RJ-45 chain) and
 		// 0x9308 (jitter attenuator) as they are during the run; run17 had bit 9 clear after
 		// a configure by another ots instance and ran 2.5 % slower
-		const uint32_t dtcControl       = readReg(dtc, kRegDTCControl);
-		const uint32_t jitterAttenuator = readReg(dtc, kRegJitterAttenuatorCSR);
+		const uint32_t dtcControl       = dtc->ReadControlRaw();
+		const uint32_t jitterAttenuator = dtc->ReadJitterAttenuatorCSRRaw();
 		formatted << "; 0x9100 = 0x" << std::hex << std::setw(8) << std::setfill('0') << dtcControl
 		          << std::dec << std::setfill(' ') << " (punched clock enable bit 9 = "
 		          << ((dtcControl >> 9) & 1u) << ")"
@@ -482,25 +482,6 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 		formatted << "0x9268/0x9260/0x926C/0x9270/0x9274/0x9264/0x9174/0x9100/0x9308 read failed: " << exception.what();
 	}
 	return formatted.str();
-}
-
-void writeReg(DTCLib::DTC* dtc, uint16_t addr, uint32_t v)
-{
-	const int err = dtc->GetDevice()->write_register(addr, 100, v);
-	if(err)
-	{
-		std::stringstream ss;
-		ss << "write_register(0x" << std::hex << addr << ", 0x" << v << ") failed, error "
-		   << std::dec << err;
-		throw std::runtime_error(ss.str());
-	}
-}
-
-void setEVBLink7Reset(DTCLib::DTC* dtc, bool assert)
-{
-	uint32_t v = readReg(dtc, kRegSERDESReset);
-	v          = assert ? (v | kLink7Bit) : (v & ~kLink7Bit);
-	writeReg(dtc, kRegSERDESReset, v);
 }
 
 bool evbLink7TransceiverReady(uint32_t resetDone, uint32_t pllLocked)
@@ -515,11 +496,12 @@ std::string dumpEVBLink7Registers(DTCLib::DTC* dtc, const std::string& label)
 {
 	std::ostringstream o;
 	o << "  [" << label << "] " << dtc->getDeviceUID() << ":\n";
-	auto line = [&](uint16_t addr, const char* name, const std::string& decode) {
+	// addr is the named register (for the printout); readRegisterValue is its named mu2e-pcie-utils read
+	auto line = [&](uint16_t addr, auto readRegisterValue, const char* name, const std::string& decode) {
 		uint32_t v = 0;
 		try
 		{
-			v = readReg(dtc, addr);
+			v = readRegisterValue();
 		}
 		catch(const std::exception& e)
 		{
@@ -549,17 +531,42 @@ std::string dumpEVBLink7Registers(DTCLib::DTC* dtc, const std::string& label)
 		}
 		o << "\n";
 	};
-	line(kRegDesignVersion, "design version", "");
-	line(kRegSERDESReset, "SERDES reset", "link-7 reset level=$B7");
-	line(kRegSERDESResetDone,
+	line(DTCLib::CFOandDTC_Register_DesignDate,
+	     [&] { return dtc->ReadDesignDateRaw(); },
+	     "design version",
+	     "");
+	line(DTCLib::CFOandDTC_Register_SERDES_Reset,
+	     [&] { return dtc->ReadSERDESResetRaw(); },
+	     "SERDES reset",
+	     "link-7 reset level=$B7");
+	line(DTCLib::CFOandDTC_Register_SERDES_ResetDone,
+	     [&] { return dtc->ReadSERDESResetDoneRaw(); },
 	     "SERDES reset done",
 	     "link-7 TX done=$TX TX FSM=$TXFSM RX done=$RX RX FSM=$RXFSM");
-	line(kRegSERDESPLLLocked, "SERDES PLL locked", "link-7 PLL+clocks=$B7");
-	line(kRegSERDESRXCDRLock, "RX link locked", "link-7 CDR LOCKED=$B7");
-	line(kRegSERDESLoopback, "SERDES loopback", "");
-	line(kRegFireFlyStatus, "FireFly status", "EVB FireFly present=$B25");
-	line(kRegLinkEnable, "link enable", "EVB TX=$B7 RX=$B15");
-	line(kRegEVBErrorFlags, "EVB error/status", "");
+	line(DTCLib::CFOandDTC_Register_SERDES_PLLLocked,
+	     [&] { return dtc->ReadSERDESPLLLockedRaw(); },
+	     "SERDES PLL locked",
+	     "link-7 PLL+clocks=$B7");
+	line(DTCLib::DTC_Register_SERDES_RXCDRLockStatus,
+	     [&] { return dtc->ReadSERDESRXCDRLockStatusRaw(); },
+	     "RX link locked",
+	     "link-7 CDR LOCKED=$B7");
+	line(DTCLib::CFOandDTC_Register_SERDES_LoopbackEnable,
+	     [&] { return dtc->ReadSERDESLoopbackEnableRaw(); },
+	     "SERDES loopback",
+	     "");
+	line(DTCLib::CFOandDTC_Register_FireFlyControlStatus,
+	     [&] { return dtc->ReadFireflyCSRRaw(); },
+	     "FireFly status",
+	     "EVB FireFly present=$B25");
+	line(DTCLib::CFOandDTC_Register_LinkEnable,
+	     [&] { return dtc->ReadLinkEnabledData(); },
+	     "link enable",
+	     "EVB TX=$B7 RX=$B15");
+	line(DTCLib::DTC_Register_EventBuilderErrorFlags,
+	     [&] { return dtc->ReadEventBuilderErrorFlagsRaw(); },
+	     "EVB error/status",
+	     "");
 	return o.str();
 }
 
@@ -2029,6 +2036,62 @@ void DTCFrontEndInterface::createROCs(void)
 }  // end createROCs()
 
 //==================================================================================================
+// recordROCFirmwareVersion
+//	Called as each ROC is configured (link ready): the ROC's own getFirmwareVersion() is read once
+//	and kept for the run record (getRunConditions). A ROC type without a version read is recorded
+//	as unavailable, never failing the Configure.
+void DTCFrontEndInterface::recordROCFirmwareVersion(const std::string& rocUID, ROCCoreVInterface& roc)
+{
+	try
+	{
+		rocFirmwareVersions_[rocUID] = roc.getFirmwareVersion();
+	}
+	catch(const std::exception& e)
+	{
+		rocFirmwareVersions_[rocUID] = std::string("unavailable: ") + e.what();
+	}
+}  // end recordROCFirmwareVersion()
+
+//==================================================================================================
+// getRunConditions
+//	{<firmware identity cached at Configure>, "dtc_id": ..., "link_enables": ..., "rocs": {"<ROC UID>":
+//	{"firmware_version": ...}, ...}}, recorded with each run by the Gateway's Run Info plugin.
+std::string DTCFrontEndInterface::getRunConditions(void)
+{
+	std::string runConditionsJson = CFOandDTCCoreVInterface::getRunConditions();
+	if(runConditionsJson.empty())
+		return "";  //not configured yet
+
+	std::string dtcMembers = "";
+	try
+	{
+		dtcMembers += ", \"dtc_id\": \"" + std::to_string(getDTC()->ReadDTCID()) + "\"";
+		std::stringstream linkEnables;
+		linkEnables << "0x" << std::hex << getDTC()->ReadLinkEnabledData();
+		dtcMembers += ", \"link_enables\": \"" + linkEnables.str() + "\"";
+	}
+	catch(const std::exception& e)
+	{
+		dtcMembers += ", \"dtc_registers\": \"unavailable: " +
+		              StringMacros::escapeJSONStringEntities(e.what()) + "\"";
+	}
+
+	if(rocFirmwareVersions_.size())
+	{
+		std::string rocsJson = "";
+		for(const auto& [rocUID, firmwareVersion] : rocFirmwareVersions_)
+			rocsJson += (rocsJson.size() ? ", " : "") + std::string("\"") +
+			            StringMacros::escapeJSONStringEntities(rocUID) +
+			            "\": {\"firmware_version\": \"" +
+			            StringMacros::escapeJSONStringEntities(firmwareVersion) + "\"}";
+		dtcMembers += ", \"rocs\": {" + rocsJson + "}";
+	}
+
+	// insert the DTC members before the closing brace of the core JSON object
+	return runConditionsJson.substr(0, runConditionsJson.rfind('}')) + dtcMembers + "}";
+}  // end getRunConditions()
+
+//==================================================================================================
 void DTCFrontEndInterface::configure(void)
 try
 {
@@ -2039,6 +2102,8 @@ try
 	if(isFirstIteration())
 	{
 		recordTimeAlive();
+		cacheFirmwareRunConditions();
+		rocFirmwareVersions_.clear();  //refilled as each ROC is configured
 		resetConfigPhase();
 		configSubsystemIterationTurn_ = (unsigned int)-1;
 		timing_chain_first_substep_   = -1;
@@ -2738,6 +2803,8 @@ void DTCFrontEndInterface::configureCommon(void)
 				          << " was not ready after 2s. Aborting ROC configuration.";
 				__FE_SS_THROW__;
 			}
+			roc.second->checkExpectedFirmwareVersion();
+			recordROCFirmwareVersion(roc.first, *roc.second);
 			roc.second->configure();
 		}  //end roc configure loop
 	}
@@ -2914,11 +2981,9 @@ void DTCFrontEndInterface::configureEventBuildingMode(int step)
 
 		if(operatingMode_ == CFOandDTCCoreVInterface::CONFIG_MODE_EVENT_BUILDING_AND_SYNC)
 		{
-			// enable CFO-RTF offset control (bit 6) so measured RTF position updates
-			uint32_t ctrl;
-			getDevice()->read_register(0x9100, 100, &ctrl);
-			ctrl |= (1 << 6);
-			getDevice()->write_register(0x9100, 100, ctrl);
+			// enable CFO-RTF offset control (0x9100 bit 6) so measured RTF position updates
+			//	(the register map names bit 6 "Do Force External CFO Sample Edge")
+			getDTC()->SetDoForceExternalCFOSampleEdge(true);
 			__FE_COUT__
 			    << "Phase 2a — enabled CFO link and CFO-RTF Offset Control on DTC."
 			    << __E__;
@@ -3556,6 +3621,13 @@ void DTCFrontEndInterface::configureEventBuildingMode(int step)
 							__FE_SS__ << rocLabel << " was not ready after 2s.";
 							__FE_SS_THROW__;
 						}
+						if(!linkEmulated)  //no real ROC firmware behind an emulated link
+						{
+							roc.second->checkExpectedFirmwareVersion();
+							recordROCFirmwareVersion(roc.first, *roc.second);
+						}
+						else
+							rocFirmwareVersions_[roc.first] = "emulated link";
 					}
 
 					roc.second->configure();
@@ -7709,7 +7781,7 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 	// 0x9118 bit 7 is a level; an earlier attempt or crash may have left it set, which keeps
 	// link 7 dead.  SoftReset does clear it (bench 2026-09-24), but release it here anyway so
 	// the state is known before the link is touched.
-	setEVBLink7Reset(dtc, false);
+	dtc->SetEVBLinkSERDESReset(false);
 
 	dtc->DisableLink(DTCLib::DTC_Link_EVB);
 	dtc->SetEVBInfo(DTCid, evbMode, evbPartition, evbMAC);
@@ -7761,7 +7833,7 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
             linkSs << dumpEVBLink7Registers(peerDTC, label + ", peer");
 	};
 	auto link7Locked = [&](DTCLib::DTC* d) {
-		return (readReg(d, kRegSERDESRXCDRLock) & kLink7Bit) != 0;
+		return (d->ReadSERDESRXCDRLockStatusRaw() & kLink7Bit) != 0;
 	};
 
 	int              evbLinkResetAttempts        = 0;
@@ -7784,8 +7856,8 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 		// never be locked to; resetting here is pointless.
 		if(peerDTC)
 		{
-			const uint32_t peerDone = readReg(peerDTC, kRegSERDESResetDone);
-			const uint32_t peerPll  = readReg(peerDTC, kRegSERDESPLLLocked);
+			const uint32_t peerDone = peerDTC->ReadSERDESResetDoneRaw();
+			const uint32_t peerPll  = peerDTC->ReadSERDESPLLLockedRaw();
 			if(!evbLink7TransceiverReady(peerDone, peerPll))
 			{
 				linkSs
@@ -7808,9 +7880,9 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 		// run stopped: TX off on this DTC is the safe sign
 		dtc->DisableLink(DTCLib::DTC_Link_EVB);
 
-		setEVBLink7Reset(dtc, true);
-		const uint32_t heldDone = readReg(dtc, kRegSERDESResetDone);
-		const uint32_t heldPll  = readReg(dtc, kRegSERDESPLLLocked);
+		dtc->SetEVBLinkSERDESReset(true);
+		const uint32_t heldDone = dtc->ReadSERDESResetDoneRaw();
+		const uint32_t heldPll  = dtc->ReadSERDESPLLLockedRaw();
 		const bool reached = (heldDone & kLink7ResetDoneMask) != kLink7ResetDoneMask ||
 		                     !(heldPll & kLink7Bit);
 		linkSs << "  " << tag << ": with 0x9118 bit 7 held: 0x9138=0x" << std::hex
@@ -7820,13 +7892,12 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 		                   : "link-7 bits did not drop: this build's bit 7 does nothing "
 		                     "(expected up to 0xd6092493)")
 		       << "\n";
-		setEVBLink7Reset(dtc,
-		                 false);  // release the level (SoftReset would also clear it)
+		dtc->SetEVBLinkSERDESReset(false);  // release the level (SoftReset would also clear it)
 
 		const bool xcvrReady = pollUntil(
 		    [&] {
-			    return evbLink7TransceiverReady(readReg(dtc, kRegSERDESResetDone),
-			                                    readReg(dtc, kRegSERDESPLLLocked));
+			    return evbLink7TransceiverReady(dtc->ReadSERDESResetDoneRaw(),
+			                                    dtc->ReadSERDESPLLLockedRaw());
 		    },
 		    20);
 		if(!xcvrReady)
@@ -7899,8 +7970,8 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 	macSs << "\n";
 	if(!evbCDRLock)
 	{
-		const uint32_t done = readReg(dtc, kRegSERDESResetDone);
-		const uint32_t pll  = readReg(dtc, kRegSERDESPLLLocked);
+		const uint32_t done = dtc->ReadSERDESResetDoneRaw();
+		const uint32_t pll  = dtc->ReadSERDESPLLLockedRaw();
 		if(evbLink7TransceiverReady(done, pll))
 			macSs
 			    << "Transceiver is healthy (0x9138 link-7 bits and 0x9128 bit 7 all 1) "
@@ -8027,13 +8098,14 @@ void DTCFrontEndInterface::EVBStatus(__ARGS__)
 	}
 	o << "\n";
 
-	uint32_t evbErrorStatus          = 0;
-	int      evbErrorStatusReadError = getDevice()->read_register(
-        DTCLib::DTC_Register_EventBuilderErrorFlags, 100, &evbErrorStatus);
-	if(evbErrorStatusReadError != 0)
+	uint32_t evbErrorStatus = 0;
+	try
 	{
-		__FE_SS__ << "Error reading EVB error/status register 0x9370. Error code = "
-		          << evbErrorStatusReadError;
+		evbErrorStatus = getDTC()->ReadEventBuilderErrorFlagsRaw();
+	}
+	catch(const std::exception& readError)
+	{
+		__FE_SS__ << "Error reading EVB error/status register 0x9370: " << readError.what();
 		__SS_THROW__;
 	}
 
@@ -8134,16 +8206,16 @@ void DTCFrontEndInterface::EVBStatus(__ARGS__)
 			// field whose meaning is known so far.  Both are SoftReset-clear, so this post-run
 			// EVB Status is the record of them before the next sequence resets the DTC.
 			const uint32_t rxBadEnd =
-			    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBRxBadEnd));
+			    dtc->ReadEVBRxBadEndRaw();
 			const uint32_t txRewindDiag =
-			    readReg(dtc, static_cast<uint16_t>(DTCLib::DTC_Register_EVBTxRewindDiag));
+			    dtc->ReadEVBTxRewindDiagRaw();
 			// hw agent 2026-11-09: the layout of 0x9264 depends on the bitfile of this DTC;
 			// refused_whole_frames is normal recovery, not an error
 			o << "  0x9264 (RX bad-end verdict) = 0x" << std::hex << std::setw(8)
 			  << std::setfill('0') << rxBadEnd << std::dec << std::setfill(' ') << ": "
 			  << DTCLib::DTC_Registers::FormatEVBRxBadEndText(
 			         DTCLib::DTC_Registers::DecodeEVBRxBadEnd(
-			             rxBadEnd, readReg(dtc, kRegDesignVersion)))
+			             rxBadEnd, dtc->ReadDesignDateRaw()))
 			  << "\n";
 			o << "  0x9268 (TX rewind diag) = 0x" << std::hex << std::setw(8)
 			  << std::setfill('0') << txRewindDiag << std::dec << std::setfill(' ')
@@ -8522,7 +8594,7 @@ void DTCFrontEndInterface::EVBTimingChainReadout(__ARGS__)
 	o << "=== EVB Timing Chain Readout ===\n";
 
 	// --- CFO link error flags (0x9398) ---
-	const uint32_t cfoLinkError       = readReg(dtc, 0x9398);
+	const uint32_t cfoLinkError       = dtc->ReadCFOLinkErrorRegister();
 	const int      measuredPosition   = (cfoLinkError >> 16) & 7;
 	const int      permanentOffset    = cfoLinkError & 7;
 	const bool     eventMarkerError   = (cfoLinkError >> 9) & 1;
@@ -8536,11 +8608,11 @@ void DTCFrontEndInterface::EVBTimingChainReadout(__ARGS__)
 	  << "\n";
 
 	// --- CFO link marker and heartbeat counters ---
-	const uint32_t cfoEventMarkerCount       = readReg(dtc, 0xA418);
-	const uint32_t cfoHeartbeatCount         = readReg(dtc, 0x9668);
-	const uint32_t cfoHeartbeatForwarded     = readReg(dtc, 0x966C);
-	const uint32_t cfoHeartbeatCRCFail       = readReg(dtc, 0x96A8);
-	const uint32_t cfoHeartbeatParseIncomplete = readReg(dtc, 0x96AC);
+	const uint32_t cfoEventMarkerCount       = dtc->ReadCFOLinkEventWindowMarkerCountRaw();
+	const uint32_t cfoHeartbeatCount         = dtc->ReadCFOLinkHeartbeatCountRaw();
+	const uint32_t cfoHeartbeatForwarded     = dtc->ReadCFOHeartbeatForwardedCountRaw();
+	const uint32_t cfoHeartbeatCRCFail       = dtc->ReadCFOHeartbeatCRCFailCountRaw();
+	const uint32_t cfoHeartbeatParseIncomplete = dtc->ReadCFOHeartbeatParseIncompleteCountRaw();
 	o << "  0xA418 CFO EWM count:     " << (cfoEventMarkerCount & 0xFFFF) << "\n";
 	o << "  0x9668 CFO HB count:      " << (cfoHeartbeatCount & 0xFFFF) << "\n";
 	o << "  0x966C CFO HB forwarded:  " << (cfoHeartbeatForwarded & 0xFFFF) << "\n";
@@ -8548,28 +8620,28 @@ void DTCFrontEndInterface::EVBTimingChainReadout(__ARGS__)
 	o << "  0x96AC CFO HB incomplete: " << (cfoHeartbeatParseIncomplete & 0xFFFF) << "\n";
 
 	// --- CFO CDC diagnostics (0x9688) ---
-	const uint32_t cfoCDCDiag         = readReg(dtc, 0x9688);
+	const uint32_t cfoCDCDiag         = dtc->ReadCFOCDCDiag();
 	const uint32_t parityMismatch     = (cfoCDCDiag >> 16) & 0xFFFF;
 	const uint32_t batchSlip          = cfoCDCDiag & 0xFFFF;
 	o << "  0x9688 CFO CDC diag:      " << hex8(cfoCDCDiag)
 	  << "  parity=" << parityMismatch << " batchSlip=" << batchSlip << "\n";
 
 	// --- Marker delay offset (0x92B8 [8:0]; moved from 0x915C [7:0]) ---
-	const uint32_t evbPacketControl   = readReg(dtc, 0x915C);
+	const uint32_t evbPacketControl   = dtc->ReadEVBPacketControlRaw();
 	o << "  0x915C EVB pkt ctrl:      " << hex8(evbPacketControl) << "\n";
 	o << "  0x92B8 EVB marker delay:  markerDelayOffset=" << dtc->ReadEVBMarkerDelay()
 	  << "\n";
 
 	// --- EVB configuration (0x9158) ---
-	const uint32_t evbConfiguration   = readReg(dtc, 0x9158);
+	const uint32_t evbConfiguration   = dtc->ReadEVBConfigurationRaw();
 	o << "  0x9158 EVB config:        " << hex8(evbConfiguration) << "\n";
 
 	// --- EVB error/status (0x9370) ---
-	const uint32_t evbErrorFlags      = readReg(dtc, kRegEVBErrorFlags);
+	const uint32_t evbErrorFlags      = dtc->ReadEventBuilderErrorFlagsRaw();
 	o << "  0x9370 EVB error/status:  " << hex8(evbErrorFlags) << "\n";
 
 	// --- Retransmission (0x9174) ---
-	const uint32_t resendCount        = readReg(dtc, 0x9174);
+	const uint32_t resendCount        = dtc->ReadEVBResendCountRaw();
 	o << "  0x9174 resend req/served: " << hex8(resendCount)
 	  << "  requested=" << (resendCount & 0xFFFF)
 	  << " served=" << ((resendCount >> 16) & 0xFFFF) << "\n";
@@ -8586,9 +8658,9 @@ void DTCFrontEndInterface::EVBTimingChainReadout(__ARGS__)
 
 	// --- Retransmission refusal registers (0x924C-0x927C, new in 0xd6111191) ---
 	o << "  --- Retransmission refusal (first / latest) ---\n";
-	const uint32_t firstRefusalHeader   = readReg(dtc, 0x924C);
-	const uint32_t firstRefusalDetail   = readReg(dtc, 0x9250);
-	const uint32_t firstRefusalAckIndex = readReg(dtc, 0x9254);
+	const uint32_t firstRefusalHeader   = dtc->ReadEVBRefusedFirst0Raw();
+	const uint32_t firstRefusalDetail   = dtc->ReadEVBRefusedFirst1Raw();
+	const uint32_t firstRefusalAckIndex = dtc->ReadEVBRefusedFirst2Raw();
 	o << "  0x924C first header:  " << hex8(firstRefusalHeader)
 	  << "  resendReq=" << ((firstRefusalHeader >> 31) & 1)
 	  << " peerEchoSeq=" << ((firstRefusalHeader >> 20) & 0xFF)
@@ -8603,9 +8675,9 @@ void DTCFrontEndInterface::EVBTimingChainReadout(__ARGS__)
 	  << "  acksRefused=" << ((firstRefusalAckIndex >> 24) & 0xFF)
 	  << " ringAckIdx=" << (firstRefusalAckIndex & 0xFFFFF) << "\n";
 
-	const uint32_t latestRefusalHeader   = readReg(dtc, 0x9258);
-	const uint32_t latestRefusalDetail   = readReg(dtc, 0x9278);
-	const uint32_t latestRefusalAckIndex = readReg(dtc, 0x927C);
+	const uint32_t latestRefusalHeader   = dtc->ReadEVBRefusedLast0Raw();
+	const uint32_t latestRefusalDetail   = dtc->ReadEVBRefusedLast1Raw();
+	const uint32_t latestRefusalAckIndex = dtc->ReadEVBLatestRewindRefusalRaw();
 	o << "  0x9258 latest header: " << hex8(latestRefusalHeader)
 	  << "  resendReq=" << ((latestRefusalHeader >> 31) & 1)
 	  << " peerEchoSeq=" << ((latestRefusalHeader >> 20) & 0xFF)
@@ -8806,7 +8878,7 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 		return h.str();
 	};
 	auto link7Locked = [&](DTCLib::DTC* d) {
-		return (readReg(d, kRegSERDESRXCDRLock) & kLink7Bit) != 0;
+		return (d->ReadSERDESRXCDRLockStatusRaw() & kLink7Bit) != 0;
 	};
 	auto dumpBoth = [&](const std::string& label) {
 		o << dumpEVBLink7Registers(dtc, label);
@@ -8816,7 +8888,7 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 
 	o << "=== Exercise Link 7 Reset on " << dtc->getDeviceUID()
 	  << " (0x9118 bit 7) ===\n";
-	o << "  Design version 0x9004: " << hex8(readReg(dtc, kRegDesignVersion)) << "\n";
+	o << "  Design version 0x9004: " << hex8(dtc->ReadDesignDateRaw()) << "\n";
 	if(peer)
 		o << "  Peer: " << peer->getDeviceUID() << "\n";
 	else
@@ -8845,10 +8917,10 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 	}
 
 	// ---- step 0: baseline ----
-	const uint32_t base9118 = readReg(dtc, kRegSERDESReset);
-	const uint32_t base9138 = readReg(dtc, kRegSERDESResetDone);
-	const uint32_t base9128 = readReg(dtc, kRegSERDESPLLLocked);
-	const uint32_t base9140 = readReg(dtc, kRegSERDESRXCDRLock);
+	const uint32_t base9118 = dtc->ReadSERDESResetRaw();
+	const uint32_t base9138 = dtc->ReadSERDESResetDoneRaw();
+	const uint32_t base9128 = dtc->ReadSERDESPLLLockedRaw();
+	const uint32_t base9140 = dtc->ReadSERDESRXCDRLockStatusRaw();
 	o << "  Baseline: 0x9118=" << hex8(base9118) << " 0x9138=" << hex8(base9138)
 	  << " 0x9128=" << hex8(base9128) << " 0x9140=" << hex8(base9140) << "\n";
 	if(base9118 & kLink7Bit)
@@ -8865,7 +8937,7 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 		{
 			try
 			{
-				setEVBLink7Reset(d, false);
+				d->SetEVBLinkSERDESReset(false);
 			}
 			catch(...)
 			{
@@ -8881,10 +8953,10 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 		// re-pulse the GT resets for microseconds (invisible to a register read) and a
 		// locked PLL is never re-reset, so 0x9138 bits 7/23 and 0x9128 bit 7 staying 1 is
 		// the correct scope.  The old-build symptom is bits 15/31 NOT dropping.
-		setEVBLink7Reset(dtc, true);
-		const uint32_t held9118      = readReg(dtc, kRegSERDESReset);
-		const uint32_t held9138      = readReg(dtc, kRegSERDESResetDone);
-		const uint32_t held9128      = readReg(dtc, kRegSERDESPLLLocked);
+		dtc->SetEVBLinkSERDESReset(true);
+		const uint32_t held9118      = dtc->ReadSERDESResetRaw();
+		const uint32_t held9138      = dtc->ReadSERDESResetDoneRaw();
+		const uint32_t held9128      = dtc->ReadSERDESPLLLockedRaw();
 		const uint32_t kLink7FsmBits = (1u << 15) | (1u << 31);
 		const uint32_t kLink7GtBits  = (1u << 7) | (1u << 23);
 		const bool     fsmReset      = (held9138 & kLink7FsmBits) == 0;
@@ -8910,13 +8982,13 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 			verdict(2,
 			        "peer 0x9140 bit 7 drops to 0 while we hold reset",
 			        peerDropped,
-			        "peer 0x9140=" + hex8(readReg(peer, kRegSERDESRXCDRLock)));
+			        "peer 0x9140=" + hex8(peer->ReadSERDESRXCDRLockStatusRaw()));
 		}
 		else
 			o << "  Step 2 SKIP: no peer visible.\n";
 
 		// ---- step 3: ROC links (bits 6:0) untouched ----
-		const uint32_t held9140 = readReg(dtc, kRegSERDESRXCDRLock);
+		const uint32_t held9140 = dtc->ReadSERDESRXCDRLockStatusRaw();
 		const bool     rocOk = ((held9138 & 0x7F7F7F7Fu) == (base9138 & 0x7F7F7F7Fu)) &&
 		                   ((held9140 & 0x7Fu) == (base9140 & 0x7Fu));
 		verdict(3,
@@ -8927,12 +8999,12 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 		dumpBoth("step 3, bit 7 held");
 
 		// ---- step 4: release and recover ----
-		setEVBLink7Reset(dtc, false);
+		dtc->SetEVBLinkSERDESReset(false);
 		const auto t0       = std::chrono::steady_clock::now();
 		const bool xcvrBack = pollUntil(
 		    [&] {
-			    return evbLink7TransceiverReady(readReg(dtc, kRegSERDESResetDone),
-			                                    readReg(dtc, kRegSERDESPLLLocked));
+			    return evbLink7TransceiverReady(dtc->ReadSERDESResetDoneRaw(),
+			                                    dtc->ReadSERDESPLLLockedRaw());
 		    },
 		    20);
 		const auto xcvrMs = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -8942,8 +9014,8 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 		        "release: 0x9138 link-7 bits and 0x9128 bit 7 back to 1 within 20 ms",
 		        xcvrBack,
 		        std::to_string(xcvrMs) +
-		            " ms, 0x9138=" + hex8(readReg(dtc, kRegSERDESResetDone)) +
-		            " 0x9128=" + hex8(readReg(dtc, kRegSERDESPLLLocked)));
+		            " ms, 0x9138=" + hex8(dtc->ReadSERDESResetDoneRaw()) +
+		            " 0x9128=" + hex8(dtc->ReadSERDESPLLLockedRaw()));
 
 		const auto t1      = std::chrono::steady_clock::now();
 		const bool lockedA = pollUntil([&] { return link7Locked(dtc); }, 200);
@@ -8975,12 +9047,12 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 		// unconditional clear at start stays as belt-and-braces.
 		if(doSoftResetStep)
 		{
-			setEVBLink7Reset(dtc, true);
+			dtc->SetEVBLinkSERDESReset(true);
 			o << "  Step 5: bit 7 asserted, holding " << holdSec << " s ...\n";
 			sleep(holdSec);
 			dtc->SoftReset();
 			usleep(100000);
-			const uint32_t after9118 = readReg(dtc, kRegSERDESReset);
+			const uint32_t after9118 = dtc->ReadSERDESResetRaw();
 			const bool     cleared   = (after9118 & kLink7Bit) == 0;
 			const bool     lockedNow = link7Locked(dtc);
 			verdict(5,
@@ -8988,18 +9060,18 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 			        "link back",
 			        cleared && lockedNow,
 			        "0x9118=" + hex8(after9118) +
-			            ", 0x9140=" + hex8(readReg(dtc, kRegSERDESRXCDRLock)) +
+			            ", 0x9140=" + hex8(dtc->ReadSERDESRXCDRLockStatusRaw()) +
 			            (cleared ? ""
 			                     : " (bit 7 STILL SET after SoftReset -- unexpected on "
 			                       "this build)"));
 			dumpBoth("step 5, after SoftReset, bit 7 still held");
 
 			// ---- step 6: release, recover as in 4 ----
-			setEVBLink7Reset(dtc, false);
+			dtc->SetEVBLinkSERDESReset(false);
 			const bool xcvr6 = pollUntil(
 			    [&] {
-				    return evbLink7TransceiverReady(readReg(dtc, kRegSERDESResetDone),
-				                                    readReg(dtc, kRegSERDESPLLLocked));
+				    return evbLink7TransceiverReady(dtc->ReadSERDESResetDoneRaw(),
+				                                    dtc->ReadSERDESPLLLockedRaw());
 			    },
 			    20);
 			const bool lockA6 = pollUntil([&] { return link7Locked(dtc); }, 200);
@@ -9024,7 +9096,7 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 	}
 
 	// guard releases bit 7 here as well; confirm and report final state
-	const uint32_t final9118 = readReg(dtc, kRegSERDESReset);
+	const uint32_t final9118 = dtc->ReadSERDESResetRaw();
 	o << "  Final 0x9118=" << hex8(final9118)
 	  << (final9118 & kLink7Bit ? "  *** bit 7 STILL SET -- clear it by hand ***"
 	                            : "  (bit 7 clear)")
@@ -9337,7 +9409,7 @@ void DTCFrontEndInterface::SetEVBStartGateIgnoreMask(__ARGS__)
 
 	const uint32_t buildMask = evbKnownDefectMask(getDTC());
 	o << "  Per-bitfile known-defect mask for this DTC (0x9004=0x" << std::hex
-	  << readReg(getDTC(), kRegDesignVersion) << "): 0x" << buildMask << std::dec << "\n";
+	  << getDTC()->ReadDesignDateRaw() << "): 0x" << buildMask << std::dec << "\n";
 	o << "  Effective ignore mask at next Start: 0x" << std::hex << (buildMask | applied)
 	  << std::dec << "\n";
 	if(bufferTestThreadStruct_ && bufferTestThreadStruct_->running_)
@@ -9383,8 +9455,7 @@ std::string DTCFrontEndInterface::getEVBWireParity(void)
 			DTCLib::DTC* d = dtcFE->thisDTC_;
 			// no register exposes the TX packet size: 186 words before build
 			// 0xd6092888 (Sep 28 2026), 128 words from that build on (hw agent)
-			uint32_t designDate = 0;
-			d->GetDevice()->read_register(0x9004, 100, &designDate);
+			const uint32_t designDate = d->ReadDesignDateRaw();
 			nodes.push_back({fe.first,
 			                 d->ReadEVBLocalMACAddress(),
 			                 d->ReadEVBDDRToTXWords(),
@@ -9894,13 +9965,9 @@ std::string DTCFrontEndInterface::SetupCFOInterface(int  forceCFOedge,
 	getDTC()->DisableCFOEmulation();
 	getDTC()->SetExternalCFOSampleEdgeMode(forceCFOedge);  //forceCFOedge is a 2-bit value
 
-	// always enable CFO-RTF offset control (bit 6) so measured_RTF_position updates
-	{
-		uint32_t ctrl;
-		getDevice()->read_register(0x9100, 100, &ctrl);
-		ctrl |= (1 << 6);
-		getDevice()->write_register(0x9100, 100, ctrl);
-	}
+	// always enable CFO-RTF offset control (0x9100 bit 6) so measured_RTF_position updates
+	//	(the register map names bit 6 "Do Force External CFO Sample Edge")
+	getDTC()->SetDoForceExternalCFOSampleEdge(true);
 
 	__FE_COUTV__(useCFOemulator);
 
@@ -9980,15 +10047,7 @@ std::string DTCFrontEndInterface::SetupCFOInterface(int  forceCFOedge,
 			__SS__ << "IDELAY Tap Value must be 0-31, received " << idelayTapValue;
 			__SS_THROW__;
 		}
-		uint32_t cfoErrReg;
-		getDevice()->read_register(0x9398, 100, &cfoErrReg);
-		cfoErrReg = (cfoErrReg & ~(0x1FF << 3)) | ((idelayTapValue & 0x1F) << 3);
-		getDevice()->write_register(0x9398, 100, cfoErrReg);
-		cfoErrReg |= (1 << 8);
-		getDevice()->write_register(0x9398, 100, cfoErrReg);
-		usleep(1000);
-		cfoErrReg &= ~(1 << 8);
-		getDevice()->write_register(0x9398, 100, cfoErrReg);
+		getDTC()->SetCFOLinkIDelayTap(static_cast<uint8_t>(idelayTapValue));
 		outSs << "Set IDELAY Tap Value = " << idelayTapValue << " and loaded\n";
 	}
 
@@ -11201,9 +11260,8 @@ std::string DTCFrontEndInterface::getDetachedBufferTestEVBStatus(
 			// depends on the bitfile of this DTC.  refused_whole_frames is normal recovery
 			// and is not part of the run validity.
 			const uint32_t rxBadEnd =
-			    readReg(threadStruct->thisDTC_,
-			            static_cast<uint16_t>(DTCLib::DTC_Register_EVBRxBadEnd));
-			const uint32_t designDate = readReg(threadStruct->thisDTC_, kRegDesignVersion);
+			    threadStruct->thisDTC_->ReadEVBRxBadEndRaw();
+			const uint32_t designDate = threadStruct->thisDTC_->ReadDesignDateRaw();
 			kv("HW EVB RX frame ends (0x9264)")
 			    << "0x" << std::hex << std::setw(8) << std::setfill('0') << rxBadEnd
 			    << std::dec << std::setfill(' ') << "  "

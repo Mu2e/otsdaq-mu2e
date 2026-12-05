@@ -2554,6 +2554,56 @@ void CFOandDTCCoreVInterface::recordTimeAlive()
 }  //end recordTimeAlive()
 
 //========================================================================
+// cacheFirmwareRunConditions
+//	Called in the first iteration of every Configure: replaces the cached firmware identity
+//	recorded with each run (getRunConditions). A new bitfile restarts the FPGA, which the Time
+//	Alive check at Start catches, so the cache always matches the firmware of the run.
+void CFOandDTCCoreVInterface::cacheFirmwareRunConditions(void)
+{
+	runConditions_.clear();
+	DTCLib::CFOandDTC_Registers* registers = getCFOandDTCRegisters();
+
+	auto cacheField = [&](const std::string& field, auto readValue) {
+		try
+		{
+			runConditions_[field] = readValue();
+		}
+		catch(const std::exception& e)
+		{
+			runConditions_[field] = std::string("unavailable: ") + e.what();
+		}
+	};
+	cacheField("firmware_version", [&] { return registers->ReadDesignVersionNumber(); });
+	cacheField("firmware_design_date", [&] { return registers->ReadDesignDate(); });
+	cacheField("firmware_design_type", [&] { return registers->ReadDesignType(); });
+	cacheField("firmware_link_speed", [&] { return registers->ReadDesignLinkSpeed(); });
+	cacheField("vivado_version", [&] { return registers->ReadVivadoVersionNumber(); });
+	cacheField("device_uid", [&] { return registers->getDeviceUID(); });
+	cacheField("device_index", [&] { return std::to_string(registers->GetDevice()->getDeviceIndex()); });
+	cacheField("driver_version", [&] { return registers->GetDevice()->get_driver_version(); });
+
+	__FE_COUT__ << "Cached firmware run conditions: "
+	            << StringMacros::mapToString(runConditions_) << __E__;
+}  //end cacheFirmwareRunConditions()
+
+//========================================================================
+// getRunConditions
+//	JSON object of the firmware identity cached at Configure, recorded by the Gateway's Run
+//	Info plugin at Start. Returns "" before the first Configure.
+std::string CFOandDTCCoreVInterface::getRunConditions(void)
+{
+	if(runConditions_.empty())
+		return "";
+
+	std::string runConditionsJson = "{";
+	for(const auto& [field, value] : runConditions_)
+		runConditionsJson += (runConditionsJson.size() > 1 ? ", " : "") + std::string("\"") +
+		                     StringMacros::escapeJSONStringEntities(field) + "\": \"" +
+		                     StringMacros::escapeJSONStringEntities(value) + "\"";
+	return runConditionsJson + "}";
+}  //end getRunConditions()
+
+//========================================================================
 void CFOandDTCCoreVInterface::testAndUpdateTimeAlive(const std::string& transitionName)
 {
 	// only re-read the Time Alive register if at least 2 seconds have elapsed since the last read.
