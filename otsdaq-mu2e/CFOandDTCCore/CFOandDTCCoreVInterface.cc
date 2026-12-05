@@ -1,9 +1,9 @@
 #include "otsdaq-mu2e/CFOandDTCCore/CFOandDTCCoreVInterface.h"
+#include "otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"
 #include "otsdaq/FECore/FEVInterfacesManager.h"
 #include "otsdaq/FECore/MakeInterface.h"
 #include "otsdaq/Macros/BinaryStringMacros.h"
 #include "otsdaq/Macros/InterfacePluginMacros.h"
-#include "otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"
 
 using namespace ots;
 
@@ -689,14 +689,10 @@ void CFOandDTCCoreVInterface::SelectJitterAttenuatorSource(__ARGS__)
 
 //========================================================================
 void CFOandDTCCoreVInterface::SoftReset(__ARGS__)
-{
-	getCFOandDTCRegisters()->SoftReset();
-}  //end SoftReset()
+{ getCFOandDTCRegisters()->SoftReset(); }  //end SoftReset()
 //========================================================================
 void CFOandDTCCoreVInterface::HardReset(__ARGS__)
-{
-	getCFOandDTCRegisters()->HardReset();
-}  //end HardReset()
+{ getCFOandDTCRegisters()->HardReset(); }  //end HardReset()
 
 //========================================================================
 void CFOandDTCCoreVInterface::GetDeviceIndex(__ARGS__)
@@ -2552,6 +2548,59 @@ void CFOandDTCCoreVInterface::recordTimeAlive()
 	lastTimeAliveReadTime_ = time(0);
 	__FE_COUT__ << "Recorded Time Alive register value: " << lastTimeAliveValue_ << __E__;
 }  //end recordTimeAlive()
+
+//========================================================================
+// cacheFirmwareRunConditions
+//	Called in the first iteration of every Configure: replaces the cached firmware identity
+//	recorded with each run (getRunConditions). A new bitfile restarts the FPGA, which the Time
+//	Alive check at Start catches, so the cache always matches the firmware of the run.
+void CFOandDTCCoreVInterface::cacheFirmwareRunConditions(void)
+{
+	runConditions_.clear();
+	DTCLib::CFOandDTC_Registers* registers = getCFOandDTCRegisters();
+
+	auto cacheField = [&](const std::string& field, auto readValue) {
+		try
+		{
+			runConditions_[field] = readValue();
+		}
+		catch(const std::exception& e)
+		{
+			runConditions_[field] = std::string("unavailable: ") + e.what();
+		}
+	};
+	cacheField("firmware_version", [&] { return registers->ReadDesignVersionNumber(); });
+	cacheField("firmware_design_date", [&] { return registers->ReadDesignDate(); });
+	cacheField("firmware_design_type", [&] { return registers->ReadDesignType(); });
+	cacheField("firmware_link_speed", [&] { return registers->ReadDesignLinkSpeed(); });
+	cacheField("vivado_version", [&] { return registers->ReadVivadoVersionNumber(); });
+	cacheField("device_uid", [&] { return registers->getDeviceUID(); });
+	cacheField("device_index",
+	           [&] { return std::to_string(registers->GetDevice()->getDeviceIndex()); });
+	cacheField("driver_version",
+	           [&] { return registers->GetDevice()->get_driver_version(); });
+
+	__FE_COUT__ << "Cached firmware run conditions: "
+	            << StringMacros::mapToString(runConditions_) << __E__;
+}  //end cacheFirmwareRunConditions()
+
+//========================================================================
+// getRunConditions
+//	JSON object of the firmware identity cached at Configure, recorded by the Gateway's Run
+//	Info plugin at Start. Returns "" before the first Configure.
+std::string CFOandDTCCoreVInterface::getRunConditions(void)
+{
+	if(runConditions_.empty())
+		return "";
+
+	std::string runConditionsJson = "{";
+	for(const auto& [field, value] : runConditions_)
+		runConditionsJson += (runConditionsJson.size() > 1 ? ", " : "") +
+		                     std::string("\"") +
+		                     StringMacros::escapeJSONStringEntities(field) + "\": \"" +
+		                     StringMacros::escapeJSONStringEntities(value) + "\"";
+	return runConditionsJson + "}";
+}  //end getRunConditions()
 
 //========================================================================
 void CFOandDTCCoreVInterface::testAndUpdateTimeAlive(const std::string& transitionName)
