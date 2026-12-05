@@ -13,8 +13,8 @@ namespace ots
 class HistoContainer
 {
   public:
-	HistoContainer(){};
-	virtual ~HistoContainer(void){};
+	HistoContainer() {};
+	virtual ~HistoContainer(void) {};
 	struct summaryInfoHist_
 	{
 		TH1F* _Hist;

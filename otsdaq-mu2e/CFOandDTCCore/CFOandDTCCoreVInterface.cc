@@ -1,9 +1,9 @@
 #include "otsdaq-mu2e/CFOandDTCCore/CFOandDTCCoreVInterface.h"
+#include "otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"
 #include "otsdaq/FECore/FEVInterfacesManager.h"
 #include "otsdaq/FECore/MakeInterface.h"
 #include "otsdaq/Macros/BinaryStringMacros.h"
 #include "otsdaq/Macros/InterfacePluginMacros.h"
-#include "otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"
 
 using namespace ots;
 
@@ -689,14 +689,10 @@ void CFOandDTCCoreVInterface::SelectJitterAttenuatorSource(__ARGS__)
 
 //========================================================================
 void CFOandDTCCoreVInterface::SoftReset(__ARGS__)
-{
-	getCFOandDTCRegisters()->SoftReset();
-}  //end SoftReset()
+{ getCFOandDTCRegisters()->SoftReset(); }  //end SoftReset()
 //========================================================================
 void CFOandDTCCoreVInterface::HardReset(__ARGS__)
-{
-	getCFOandDTCRegisters()->HardReset();
-}  //end HardReset()
+{ getCFOandDTCRegisters()->HardReset(); }  //end HardReset()
 
 //========================================================================
 void CFOandDTCCoreVInterface::GetDeviceIndex(__ARGS__)
@@ -2579,8 +2575,10 @@ void CFOandDTCCoreVInterface::cacheFirmwareRunConditions(void)
 	cacheField("firmware_link_speed", [&] { return registers->ReadDesignLinkSpeed(); });
 	cacheField("vivado_version", [&] { return registers->ReadVivadoVersionNumber(); });
 	cacheField("device_uid", [&] { return registers->getDeviceUID(); });
-	cacheField("device_index", [&] { return std::to_string(registers->GetDevice()->getDeviceIndex()); });
-	cacheField("driver_version", [&] { return registers->GetDevice()->get_driver_version(); });
+	cacheField("device_index",
+	           [&] { return std::to_string(registers->GetDevice()->getDeviceIndex()); });
+	cacheField("driver_version",
+	           [&] { return registers->GetDevice()->get_driver_version(); });
 
 	__FE_COUT__ << "Cached firmware run conditions: "
 	            << StringMacros::mapToString(runConditions_) << __E__;
@@ -2597,7 +2595,8 @@ std::string CFOandDTCCoreVInterface::getRunConditions(void)
 
 	std::string runConditionsJson = "{";
 	for(const auto& [field, value] : runConditions_)
-		runConditionsJson += (runConditionsJson.size() > 1 ? ", " : "") + std::string("\"") +
+		runConditionsJson += (runConditionsJson.size() > 1 ? ", " : "") +
+		                     std::string("\"") +
 		                     StringMacros::escapeJSONStringEntities(field) + "\": \"" +
 		                     StringMacros::escapeJSONStringEntities(value) + "\"";
 	return runConditionsJson + "}";

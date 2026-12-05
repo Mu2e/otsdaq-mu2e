@@ -405,8 +405,7 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 	std::stringstream formatted;
 	try
 	{
-		const uint32_t txRewindDiag =
-		    dtc->ReadEVBTxRewindDiagRaw();
+		const uint32_t txRewindDiag = dtc->ReadEVBTxRewindDiagRaw();
 		// Layout from bitfile 0xd6110594 on (hw agent 2026-11-05): [31:16] drift at the last
 		// position mismatch (bit 15 set = last-word check, clear = header check; [14:0] side-band
 		// index minus expected, two's complement: +n = n words skipped, -n = n words repeated),
@@ -415,71 +414,78 @@ std::string formatEVBTxRewindDiag(DTCLib::DTC* dtc)
 		// (negative = behind / repeated, positive = ahead / skipped), bit 15 = last-word check.
 		const uint32_t driftField = (txRewindDiag >> 16) & 0xFFFF;
 		int            driftWords = static_cast<int>(driftField & 0x7FFF);
-		if(driftWords & 0x4000) driftWords -= 0x8000;
+		if(driftWords & 0x4000)
+			driftWords -= 0x8000;
 		formatted << "0x9268 = 0x" << std::hex << std::setw(8) << std::setfill('0')
-		          << txRewindDiag << std::dec << std::setfill(' ') << " (drift " << driftWords
-		          << " words " << (driftWords < 0 ? "behind" : "ahead") << " at "
-		          << ((driftField & 0x8000) ? "last-word" : "header") << " check, mismatches "
-		          << ((txRewindDiag >> 8) & 0xFF) << ", acks/rewinds refused " << (txRewindDiag & 0xFF) << ")";
-		const uint32_t slotHealth =
-		    dtc->ReadEVBSlotHealthRaw();
-		formatted << "; 0x9260 = 0x" << std::hex << std::setw(8) << std::setfill('0') << slotHealth
-		          << std::dec << std::setfill(' ') << " (sticky " << ((slotHealth >> 31) & 1)
-		          << ", stale-inventory events [30:16] = " << ((slotHealth >> 16) & 0x7FFF)
-		          << ", slot turn-overs that re-read [15:8] = " << ((slotHealth >> 8) & 0xFF)
+		          << txRewindDiag << std::dec << std::setfill(' ') << " (drift "
+		          << driftWords << " words " << (driftWords < 0 ? "behind" : "ahead")
+		          << " at " << ((driftField & 0x8000) ? "last-word" : "header")
+		          << " check, mismatches " << ((txRewindDiag >> 8) & 0xFF)
+		          << ", acks/rewinds refused " << (txRewindDiag & 0xFF) << ")";
+		const uint32_t slotHealth = dtc->ReadEVBSlotHealthRaw();
+		formatted << "; 0x9260 = 0x" << std::hex << std::setw(8) << std::setfill('0')
+		          << slotHealth << std::dec << std::setfill(' ') << " (sticky "
+		          << ((slotHealth >> 31) & 1) << ", stale-inventory events [30:16] = "
+		          << ((slotHealth >> 16) & 0x7FFF)
+		          << ", slot turn-overs that re-read [15:8] = "
+		          << ((slotHealth >> 8) & 0xFF)
 		          << ", slot clears [7:0] = " << (slotHealth & 0xFF) << ")";
 		// 0x926C EVB_PATTERN_WATCH and 0x9270 EVB_RX_POS_GAP (hw agent 2026-11-05, both SoftReset-cleared)
-		const uint32_t patternWatch =
-		    dtc->ReadEVBPatternWatchRaw();
-		formatted << "; 0x926C = 0x" << std::hex << std::setw(8) << std::setfill('0') << patternWatch
-		          << std::dec << std::setfill(' ') << " (non-consecutive words: write "
-		          << ((patternWatch >> 24) & 0xFF) << " / read " << ((patternWatch >> 16) & 0xFF)
-		          << " / wire " << ((patternWatch >> 8) & 0xFF) << " / dest " << ((patternWatch >> 3) & 0x1F)
-		          << ", sticky write " << ((patternWatch >> 2) & 1) << " read " << ((patternWatch >> 1) & 1)
+		const uint32_t patternWatch = dtc->ReadEVBPatternWatchRaw();
+		formatted << "; 0x926C = 0x" << std::hex << std::setw(8) << std::setfill('0')
+		          << patternWatch << std::dec << std::setfill(' ')
+		          << " (non-consecutive words: write " << ((patternWatch >> 24) & 0xFF)
+		          << " / read " << ((patternWatch >> 16) & 0xFF) << " / wire "
+		          << ((patternWatch >> 8) & 0xFF) << " / dest "
+		          << ((patternWatch >> 3) & 0x1F) << ", sticky write "
+		          << ((patternWatch >> 2) & 1) << " read " << ((patternWatch >> 1) & 1)
 		          << " wire " << (patternWatch & 1) << ")";
-		const uint32_t rxPosGap =
-		    dtc->ReadEVBRxPosGapRaw();
-		formatted << "; 0x9270 = 0x" << std::hex << std::setw(8) << std::setfill('0') << rxPosGap
-		          << std::dec << std::setfill(' ') << " (data frames refused ahead of position [31:16] = "
-		          << ((rxPosGap >> 16) & 0xFFFF) << ", idle frames ahead asking resend [15:0] = "
-		          << (rxPosGap & 0xFFFF) << ")";
-		// 0x9274 (0xd61105a3, hw agent 2026-11-06): repeated frames refused by the receiver
-		const uint32_t rxRepeatRefusal =
-		    dtc->ReadEVBRxRepeatRefusalRaw();
-		formatted << "; 0x9274 = 0x" << std::hex << std::setw(8) << std::setfill('0') << rxRepeatRefusal
-		          << std::dec << std::setfill(' ') << " (data frames refused as repeats [31:16] = "
-		          << ((rxRepeatRefusal >> 16) & 0xFFFF) << ", sequence gaps in order [15:8] = "
-		          << ((rxRepeatRefusal >> 8) & 0xFF) << ", sender restarts [7:0] = " << (rxRepeatRefusal & 0xFF)
+		const uint32_t rxPosGap = dtc->ReadEVBRxPosGapRaw();
+		formatted << "; 0x9270 = 0x" << std::hex << std::setw(8) << std::setfill('0')
+		          << rxPosGap << std::dec << std::setfill(' ')
+		          << " (data frames refused ahead of position [31:16] = "
+		          << ((rxPosGap >> 16) & 0xFFFF)
+		          << ", idle frames ahead asking resend [15:0] = " << (rxPosGap & 0xFFFF)
 		          << ")";
+		// 0x9274 (0xd61105a3, hw agent 2026-11-06): repeated frames refused by the receiver
+		const uint32_t rxRepeatRefusal = dtc->ReadEVBRxRepeatRefusalRaw();
+		formatted << "; 0x9274 = 0x" << std::hex << std::setw(8) << std::setfill('0')
+		          << rxRepeatRefusal << std::dec << std::setfill(' ')
+		          << " (data frames refused as repeats [31:16] = "
+		          << ((rxRepeatRefusal >> 16) & 0xFFFF)
+		          << ", sequence gaps in order [15:8] = "
+		          << ((rxRepeatRefusal >> 8) & 0xFF)
+		          << ", sender restarts [7:0] = " << (rxRepeatRefusal & 0xFF) << ")";
 		// 0x9264 and 0x9174 so the one line carries every register the hw agent asks for
-		const uint32_t rxBadEnd =
-		    dtc->ReadEVBRxBadEndRaw();
-		const uint32_t resendCount =
-		    dtc->ReadEVBResendCountRaw();
+		const uint32_t rxBadEnd    = dtc->ReadEVBRxBadEndRaw();
+		const uint32_t resendCount = dtc->ReadEVBResendCountRaw();
 		// hw agent 2026-11-09: the layout of 0x9264 depends on the bitfile of this DTC
 		const uint32_t designDate = dtc->ReadDesignDateRaw();
-		formatted << "; 0x9264 = 0x" << std::hex << std::setw(8) << std::setfill('0') << rxBadEnd
-		          << std::dec << std::setfill(' ') << " ("
+		formatted << "; 0x9264 = 0x" << std::hex << std::setw(8) << std::setfill('0')
+		          << rxBadEnd << std::dec << std::setfill(' ') << " ("
 		          << DTCLib::DTC_Registers::FormatEVBRxBadEndText(
 		                 DTCLib::DTC_Registers::DecodeEVBRxBadEnd(rxBadEnd, designDate))
 		          << ")"
-		          << "; 0x9174 = 0x" << std::hex << std::setw(8) << std::setfill('0') << resendCount
-		          << std::dec << std::setfill(' ') << " (served " << ((resendCount >> 16) & 0xFFFF)
-		          << ", requested " << (resendCount & 0xFFFF) << ")";
+		          << "; 0x9174 = 0x" << std::hex << std::setw(8) << std::setfill('0')
+		          << resendCount << std::dec << std::setfill(' ') << " (served "
+		          << ((resendCount >> 16) & 0xFFFF) << ", requested "
+		          << (resendCount & 0xFFFF) << ")";
 		// hw agent 2026-11-10: 0x9100 (bit 9 = punched clock enable to the RJ-45 chain) and
 		// 0x9308 (jitter attenuator) as they are during the run; run17 had bit 9 clear after
 		// a configure by another ots instance and ran 2.5 % slower
 		const uint32_t dtcControl       = dtc->ReadControlRaw();
 		const uint32_t jitterAttenuator = dtc->ReadJitterAttenuatorCSRRaw();
-		formatted << "; 0x9100 = 0x" << std::hex << std::setw(8) << std::setfill('0') << dtcControl
-		          << std::dec << std::setfill(' ') << " (punched clock enable bit 9 = "
-		          << ((dtcControl >> 9) & 1u) << ")"
+		formatted << "; 0x9100 = 0x" << std::hex << std::setw(8) << std::setfill('0')
+		          << dtcControl << std::dec << std::setfill(' ')
+		          << " (punched clock enable bit 9 = " << ((dtcControl >> 9) & 1u) << ")"
 		          << "; 0x9308 = 0x" << std::hex << std::setw(8) << std::setfill('0')
 		          << jitterAttenuator << std::dec << std::setfill(' ');
 	}
 	catch(const std::exception& exception)
 	{
-		formatted << "0x9268/0x9260/0x926C/0x9270/0x9274/0x9264/0x9174/0x9100/0x9308 read failed: " << exception.what();
+		formatted << "0x9268/0x9260/0x926C/0x9270/0x9274/0x9264/0x9174/0x9100/0x9308 "
+		             "read failed: "
+		          << exception.what();
 	}
 	return formatted.str();
 }
@@ -497,7 +503,10 @@ std::string dumpEVBLink7Registers(DTCLib::DTC* dtc, const std::string& label)
 	std::ostringstream o;
 	o << "  [" << label << "] " << dtc->getDeviceUID() << ":\n";
 	// addr is the named register (for the printout); readRegisterValue is its named mu2e-pcie-utils read
-	auto line = [&](uint16_t addr, auto readRegisterValue, const char* name, const std::string& decode) {
+	auto line = [&](uint16_t           addr,
+	                auto               readRegisterValue,
+	                const char*        name,
+	                const std::string& decode) {
 		uint32_t v = 0;
 		try
 		{
@@ -516,9 +525,9 @@ std::string dumpEVBLink7Registers(DTCLib::DTC* dtc, const std::string& label)
 		{
 			std::string d   = decode;
 			auto        sub = [&](const std::string& key, bool val) {
-                size_t p = d.find(key);
-                if(p != std::string::npos)
-                    d.replace(p, key.size(), val ? "1" : "0");
+				size_t p = d.find(key);
+				if(p != std::string::npos)
+					d.replace(p, key.size(), val ? "1" : "0");
 			};
 			sub("$TXFSM", v & (1u << 15));
 			sub("$RXFSM", v & (1u << 31));
@@ -531,42 +540,51 @@ std::string dumpEVBLink7Registers(DTCLib::DTC* dtc, const std::string& label)
 		}
 		o << "\n";
 	};
-	line(DTCLib::CFOandDTC_Register_DesignDate,
-	     [&] { return dtc->ReadDesignDateRaw(); },
-	     "design version",
-	     "");
-	line(DTCLib::CFOandDTC_Register_SERDES_Reset,
-	     [&] { return dtc->ReadSERDESResetRaw(); },
-	     "SERDES reset",
-	     "link-7 reset level=$B7");
-	line(DTCLib::CFOandDTC_Register_SERDES_ResetDone,
-	     [&] { return dtc->ReadSERDESResetDoneRaw(); },
-	     "SERDES reset done",
-	     "link-7 TX done=$TX TX FSM=$TXFSM RX done=$RX RX FSM=$RXFSM");
-	line(DTCLib::CFOandDTC_Register_SERDES_PLLLocked,
-	     [&] { return dtc->ReadSERDESPLLLockedRaw(); },
-	     "SERDES PLL locked",
-	     "link-7 PLL+clocks=$B7");
-	line(DTCLib::DTC_Register_SERDES_RXCDRLockStatus,
-	     [&] { return dtc->ReadSERDESRXCDRLockStatusRaw(); },
-	     "RX link locked",
-	     "link-7 CDR LOCKED=$B7");
-	line(DTCLib::CFOandDTC_Register_SERDES_LoopbackEnable,
-	     [&] { return dtc->ReadSERDESLoopbackEnableRaw(); },
-	     "SERDES loopback",
-	     "");
-	line(DTCLib::CFOandDTC_Register_FireFlyControlStatus,
-	     [&] { return dtc->ReadFireflyCSRRaw(); },
-	     "FireFly status",
-	     "EVB FireFly present=$B25");
-	line(DTCLib::CFOandDTC_Register_LinkEnable,
-	     [&] { return dtc->ReadLinkEnabledData(); },
-	     "link enable",
-	     "EVB TX=$B7 RX=$B15");
-	line(DTCLib::DTC_Register_EventBuilderErrorFlags,
-	     [&] { return dtc->ReadEventBuilderErrorFlagsRaw(); },
-	     "EVB error/status",
-	     "");
+	line(
+	    DTCLib::CFOandDTC_Register_DesignDate,
+	    [&] { return dtc->ReadDesignDateRaw(); },
+	    "design version",
+	    "");
+	line(
+	    DTCLib::CFOandDTC_Register_SERDES_Reset,
+	    [&] { return dtc->ReadSERDESResetRaw(); },
+	    "SERDES reset",
+	    "link-7 reset level=$B7");
+	line(
+	    DTCLib::CFOandDTC_Register_SERDES_ResetDone,
+	    [&] { return dtc->ReadSERDESResetDoneRaw(); },
+	    "SERDES reset done",
+	    "link-7 TX done=$TX TX FSM=$TXFSM RX done=$RX RX FSM=$RXFSM");
+	line(
+	    DTCLib::CFOandDTC_Register_SERDES_PLLLocked,
+	    [&] { return dtc->ReadSERDESPLLLockedRaw(); },
+	    "SERDES PLL locked",
+	    "link-7 PLL+clocks=$B7");
+	line(
+	    DTCLib::DTC_Register_SERDES_RXCDRLockStatus,
+	    [&] { return dtc->ReadSERDESRXCDRLockStatusRaw(); },
+	    "RX link locked",
+	    "link-7 CDR LOCKED=$B7");
+	line(
+	    DTCLib::CFOandDTC_Register_SERDES_LoopbackEnable,
+	    [&] { return dtc->ReadSERDESLoopbackEnableRaw(); },
+	    "SERDES loopback",
+	    "");
+	line(
+	    DTCLib::CFOandDTC_Register_FireFlyControlStatus,
+	    [&] { return dtc->ReadFireflyCSRRaw(); },
+	    "FireFly status",
+	    "EVB FireFly present=$B25");
+	line(
+	    DTCLib::CFOandDTC_Register_LinkEnable,
+	    [&] { return dtc->ReadLinkEnabledData(); },
+	    "link enable",
+	    "EVB TX=$B7 RX=$B15");
+	line(
+	    DTCLib::DTC_Register_EventBuilderErrorFlags,
+	    [&] { return dtc->ReadEventBuilderErrorFlagsRaw(); },
+	    "EVB error/status",
+	    "");
 	return o.str();
 }
 
@@ -1402,9 +1420,11 @@ void DTCFrontEndInterface::registerFEMacros(void)
 	    "Nodes or DTCs in the skipped list get no address: every DTC above them in the "
 	    "same subsystem moves down by 2 per skipped node or 1 per skipped DTC, so the "
 	    "DTCs present have consecutive addresses. Give the same list to every DTC. "
-	    "On a DTC that is itself in the list, EVB Init only turns its EVB link off (Tx and Rx) "
+	    "On a DTC that is itself in the list, EVB Init only turns its EVB link off (Tx "
+	    "and Rx) "
 	    "and returns; it sets no address and sends no Soft Reset. "
-	    "Names in the list ignore case, '-' and '_', so Trk14_DTC1 and trk-14-DTC1 are the same DTC. "
+	    "Names in the list ignore case, '-' and '_', so Trk14_DTC1 and trk-14-DTC1 are "
+	    "the same DTC. "
 	    "Set the EVB partition ID (0-255, default 0x99; register 0x9154 bits [15:8]). "
 	    "Optionally set the EVB interpacket gap (0x915C [15:8]), "
 	    "idle-packet payload size in 8-byte words (0x915C [31:16], reset 0x0c), "
@@ -1490,15 +1510,21 @@ void DTCFrontEndInterface::registerFEMacros(void)
 	    static_cast<FEVInterface::frontEndMacroFunction_t>(
 	        &DTCFrontEndInterface::EVBPlanningGapReadOrSet),
 	    std::vector<std::string>{
-	        "Planning Gap in 10GbE transmit clocks (0x92C4[9:0]. Reset 254. Default := no change)",
-	        "Sender Control as hex (0x9178 whole word. Bits [23:22] clock markers per send window 0 = 4 1 = 3 2 = 2 3 = 1. Default := no change)"},
+	        "Planning Gap in 10GbE transmit clocks (0x92C4[9:0]. Reset 254. Default := "
+	        "no change)",
+	        "Sender Control as hex (0x9178 whole word. Bits [23:22] clock markers per "
+	        "send window 0 = 4 1 = 3 2 = 2 3 = 1. Default := no change)"},
 	    std::vector<std::string>{"Planning Gap", "Markers Per Send Window", "Result"},
 	    1,  // requiredUserPermissions
 	    "*",
-	    "For the CFO clock marker spacing scan. Reads, and with a value in an input first writes and reads back, "
-	    "the gap between clock markers the EVB sender plans its send window with (0x92C4[9:0]) and the sender "
-	    "control word (0x9178, which holds the clock markers per send window). The gap must match the CFO's "
-	    "clock marker spacing: floor(ticks x 25 / 6.206) - 4. Both take effect at the next SoftReset. "
+	    "For the CFO clock marker spacing scan. Reads, and with a value in an input "
+	    "first writes and reads back, "
+	    "the gap between clock markers the EVB sender plans its send window with "
+	    "(0x92C4[9:0]) and the sender "
+	    "control word (0x9178, which holds the clock markers per send window). The gap "
+	    "must match the CFO's "
+	    "clock marker spacing: floor(ticks x 25 / 6.206) - 4. Both take effect at the "
+	    "next SoftReset. "
 	    "Write the same values on all DTCs.");
 
 	registerFEMacroFunction(
@@ -1520,7 +1546,8 @@ void DTCFrontEndInterface::registerFEMacros(void)
 	    "*",
 	    "Returns, as plain numbers for other FE Macros (the CFO's 'EVB Marker Delay "
 	    "Calibrate' uses this): whether the EVB link is on, this DTC's EVB address, the "
-	    "start node and node count, the clock markers per send window (0x9178[23:22]), the marker delay offset "
+	    "start node and node count, the clock markers per send window (0x9178[23:22]), "
+	    "the marker delay offset "
 	    "(0x92B8[8:0]) and the send "
 	    "window offset row (stats type 0x6 via 0x9160, one signed value per DTC of the "
 	    "cluster, as it stands after the last run). With a value in the input it first "
@@ -2040,7 +2067,8 @@ void DTCFrontEndInterface::createROCs(void)
 //	Called as each ROC is configured (link ready): the ROC's own getFirmwareVersion() is read once
 //	and kept for the run record (getRunConditions). A ROC type without a version read is recorded
 //	as unavailable, never failing the Configure.
-void DTCFrontEndInterface::recordROCFirmwareVersion(const std::string& rocUID, ROCCoreVInterface& roc)
+void DTCFrontEndInterface::recordROCFirmwareVersion(const std::string& rocUID,
+                                                    ROCCoreVInterface& roc)
 {
 	try
 	{
@@ -3119,8 +3147,8 @@ void DTCFrontEndInterface::configureEventBuildingMode(int step)
 
 					uint32_t cfoErr    = dtc->ReadCFOLinkErrorRegister();
 					bool     txMarkers = dtc->ReadCFOEventStartMarkerTxError(cfoErr) ||
-					                 dtc->ReadCFOClockMarkerTxError(cfoErr);
-					bool rxToTx = dtc->ReadCFORxToTxDataCorruptionError(cfoErr);
+					                     dtc->ReadCFOClockMarkerTxError(cfoErr);
+					bool     rxToTx    = dtc->ReadCFORxToTxDataCorruptionError(cfoErr);
 
 					uint32_t cdcDiag        = dtc->ReadCFOCDCDiag();
 					uint32_t parityMismatch = (cdcDiag >> 16) & 0xFFFF;
@@ -5907,9 +5935,9 @@ void DTCFrontEndInterface::BlockWriteROC(__ARGS__)
 
 	DTCLib::roc_address_t address     = __GET_ARG_IN__("address", DTCLib::roc_address_t);
 	std::string           writeDataIn = __GET_ARG_IN__(
-        "writeData (CSV-literal or CSV-filename of 16-bit words, or keyword + parameter "
-	              "'AUTOGENERATE count')",
-        std::string);
+	    "writeData (CSV-literal or CSV-filename of 16-bit words, or keyword + parameter "
+	    "'AUTOGENERATE count')",
+	    std::string);
 	bool incrementAddress = __GET_ARG_IN__("incrementAddress (Default = false)", bool);
 	bool requestAck       = __GET_ARG_IN__("requestAck (Default = false)", bool);
 	std::vector<DTCLib::roc_data_t> writeData;
@@ -5969,7 +5997,7 @@ void DTCFrontEndInterface::BlockWriteROC(__ARGS__)
 			          << writeDataIn << __E__;
 			__FE_SS_THROW__;
 		}
-	}     //end CSV file handling
+	}  //end CSV file handling
 	else  //literal
 	{
 		__FE_COUT__ << "CSV literal: " << writeDataIn << __E__;
@@ -6391,8 +6419,8 @@ void DTCFrontEndInterface::RunROCFEMacro(__ARGS__)
 
 				if(!usingRocMask && rocLinkIndex != DTCLib::DTC_Link_ID::DTC_Link_ALL)
 					break;  //done with target ROC
-			}               //end ROC match
-		}                   //end ROC FEMacro launch loop
+			}  //end ROC match
+		}  //end ROC FEMacro launch loop
 
 		if(selectedRocs.empty())
 		{
@@ -6750,9 +6778,7 @@ std::string DTCFrontEndInterface::SetupROCs(
 
 //========================================================================
 void DTCFrontEndInterface::configureHardwareDevMode(__ARGS__)
-{
-	configureHardwareDevMode();
-}  // end configureHardwareDevMode()
+{ configureHardwareDevMode(); }  // end configureHardwareDevMode()
 
 //========================================================================
 std::string DTCFrontEndInterface::getCFORTFSettingsStatusAndErrors()
@@ -7063,7 +7089,7 @@ void DTCFrontEndInterface::FixCFOClockEdge(__ARGS__)
 
 	bool txMarkers = dtc->ReadCFOEventStartMarkerTxError(cfoErr) ||
 	                 dtc->ReadCFOClockMarkerTxError(cfoErr);
-	bool rxToTx = dtc->ReadCFORxToTxDataCorruptionError(cfoErr);
+	bool rxToTx    = dtc->ReadCFORxToTxDataCorruptionError(cfoErr);
 
 	uint32_t cdcDiag        = dtc->ReadCFOCDCDiag();
 	uint32_t parityMismatch = (cdcDiag >> 16) & 0xFFFF;
@@ -7458,9 +7484,7 @@ void DTCFrontEndInterface::SoftReset(__ARGS__)
 
 //========================================================================
 void DTCFrontEndInterface::ResetCFOLinkRx(__ARGS__)
-{
-	getDTC()->ResetSERDESRX(DTCLib::DTC_Link_ID::DTC_Link_CFO);
-}  //end ResetCFOLinkRx()
+{ getDTC()->ResetSERDESRX(DTCLib::DTC_Link_ID::DTC_Link_CFO); }  //end ResetCFOLinkRx()
 //========================================================================
 void DTCFrontEndInterface::ResetCFOLinkTx(__ARGS__)
 {
@@ -7555,7 +7579,8 @@ static void parseEVBNodeName(const std::string& nodeName,
 	std::string normalizedName;
 	for(const char nameCharacter : nodeName)
 	{
-		if(nameCharacter == '-' || nameCharacter == '_' || isspace((unsigned char)nameCharacter))
+		if(nameCharacter == '-' || nameCharacter == '_' ||
+		   isspace((unsigned char)nameCharacter))
 			continue;
 		normalizedName += (char)tolower((unsigned char)nameCharacter);
 	}
@@ -7565,9 +7590,9 @@ static void parseEVBNodeName(const std::string& nodeName,
 		normalizedName = normalizedName.substr(4);
 
 	// optional trailing "dtc<index>"
-	dtcIndex                  = -1;
-	const size_t dtcPosition  = normalizedName.rfind("dtc");
-	bool         nameIsValid  = true;
+	dtcIndex                 = -1;
+	const size_t dtcPosition = normalizedName.rfind("dtc");
+	bool         nameIsValid = true;
 	if(dtcPosition != std::string::npos && dtcPosition + 3 < normalizedName.size())
 	{
 		const std::string dtcIndexText = normalizedName.substr(dtcPosition + 3);
@@ -7710,8 +7735,9 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 		          << "': it gets no EVB address and its EVB link was disabled. No Soft "
 		             "Reset was sent."
 		          << "\nEVB Link:          "
-		          << (skippedEVBLinkEnabled.TransmitEnable ? "Tx ON" : "Tx OFF") << "     "
-		          << (skippedEVBLinkEnabled.ReceiveEnable ? "Rx ON" : "Rx OFF") << "\n";
+		          << (skippedEVBLinkEnabled.TransmitEnable ? "Tx ON" : "Tx OFF")
+		          << "     " << (skippedEVBLinkEnabled.ReceiveEnable ? "Rx ON" : "Rx OFF")
+		          << "\n";
 		__FE_COUT__ << skippedSs.str() << __E__;
 		__SET_ARG_OUT__("Result", skippedSs.str());
 		return;
@@ -7752,9 +7778,9 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 	    "auto)",
 	    std::string,
 	    shortHostname);
-	uint8_t evbBaseAddr =
-	    hostnameToEVBAddress(baseDTCHostname) -
-	    countEVBSkippedAddressesBelow(baseDTCHostname, 0 /*deviceIndex*/, skippedNodeList);
+	uint8_t evbBaseAddr = hostnameToEVBAddress(baseDTCHostname) -
+	                      countEVBSkippedAddressesBelow(
+	                          baseDTCHostname, 0 /*deviceIndex*/, skippedNodeList);
 
 	__FE_COUTV__(baseDTCHostname);
 	__FE_COUTV__((int)evbBaseAddr);
@@ -7794,12 +7820,15 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 
 	if(ipgInput >= 0 || idleWordsInput >= 0)
 	{
-		uint16_t idleWordCount  = (idleWordsInput >= 0)
-		                              ? static_cast<uint16_t>(idleWordsInput)
-		                              : dtc->ReadEVBIdlePacketWordCount();
-		uint8_t  ipg            = (ipgInput >= 0) ? static_cast<uint8_t>(ipgInput)
-		                                          : dtc->ReadEVBInterpacketGap();
-		dtc->SetEVBPacketControlInfo(idleWordCount, ipg, 0);  // [7:0] is no longer used; the marker delay is in 0x92B8
+		uint16_t idleWordCount = (idleWordsInput >= 0)
+		                             ? static_cast<uint16_t>(idleWordsInput)
+		                             : dtc->ReadEVBIdlePacketWordCount();
+		uint8_t  ipg           = (ipgInput >= 0) ? static_cast<uint8_t>(ipgInput)
+		                                         : dtc->ReadEVBInterpacketGap();
+		dtc->SetEVBPacketControlInfo(
+		    idleWordCount,
+		    ipg,
+		    0);  // [7:0] is no longer used; the marker delay is in 0x92B8
 		__FE_COUT__ << "Set EVB Packet Control (0x915C): Idle Words = "
 		            << (int)idleWordCount << " (8-byte words), IPG = " << (int)ipg
 		            << " txGbE clks." << __E__;
@@ -7828,9 +7857,9 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 
 	std::ostringstream linkSs;
 	auto               dumpAll = [&](const std::string& label) {
-        linkSs << dumpEVBLink7Registers(dtc, label);
-        if(peerDTC)
-            linkSs << dumpEVBLink7Registers(peerDTC, label + ", peer");
+		linkSs << dumpEVBLink7Registers(dtc, label);
+		if(peerDTC)
+			linkSs << dumpEVBLink7Registers(peerDTC, label + ", peer");
 	};
 	auto link7Locked = [&](DTCLib::DTC* d) {
 		return (d->ReadSERDESRXCDRLockStatusRaw() & kLink7Bit) != 0;
@@ -7892,7 +7921,8 @@ void DTCFrontEndInterface::EVBInit(__ARGS__)
 		                   : "link-7 bits did not drop: this build's bit 7 does nothing "
 		                     "(expected up to 0xd6092493)")
 		       << "\n";
-		dtc->SetEVBLinkSERDESReset(false);  // release the level (SoftReset would also clear it)
+		dtc->SetEVBLinkSERDESReset(
+		    false);  // release the level (SoftReset would also clear it)
 
 		const bool xcvrReady = pollUntil(
 		    [&] {
@@ -8047,7 +8077,8 @@ void DTCFrontEndInterface::EVBStatus(__ARGS__)
 		  << dmaMinBytes << " B) => chunk cap " << chunkCapWords << " words, record cap "
 		  << (dmaMaxBytes - 8) << " B\n";
 		const uint32_t localChunkCapRegister = dtc->ReadEVBLocalChunkCapRegister();
-		const uint16_t localChunkCapWords = dtc->ReadEVBLocalChunkCap(localChunkCapRegister);
+		const uint16_t localChunkCapWords =
+		    dtc->ReadEVBLocalChunkCap(localChunkCapRegister);
 		{
 			const uint32_t remoteChunkControl = dtc->ReadEVBRemoteChunkControl();
 			o << "  Remote chunk control (0x917C): 0x" << std::hex << std::setw(8)
@@ -8076,14 +8107,15 @@ void DTCFrontEndInterface::EVBStatus(__ARGS__)
 		o << "  Deep prefetch (0x9178 bit 21): "
 		  << (dtc->ReadEVBDeepPrefetch(localChunkCapRegister) ? "ON" : "off") << "\n";
 		o << "  Clock markers per send window (0x9178[23:22]): "
-		  << static_cast<unsigned>(dtc->ReadEVBMarkersPerSendWindow(localChunkCapRegister))
+		  << static_cast<unsigned>(
+		         dtc->ReadEVBMarkersPerSendWindow(localChunkCapRegister))
 		  << "\n";
 		o << "  Missing clock markers since SoftReset (0x92BC): "
 		  << dtc->ReadEVBMissingClockMarkerCountFull() << "\n";
 		o << "  Marker delay (0x92B8[8:0], 5 ns steps): " << dtc->ReadEVBMarkerDelay()
 		  << "\n";
-		o << "  Planning gap (0x92C4[9:0], 10GbE transmit clocks): " << dtc->ReadEVBPlanningGap()
-		  << "\n";
+		o << "  Planning gap (0x92C4[9:0], 10GbE transmit clocks): "
+		  << dtc->ReadEVBPlanningGap() << "\n";
 	}
 	{
 		// Rate arithmetic: an idle frame = (4 + words) beats + gap beats at 156.25 MHz.
@@ -8105,7 +8137,8 @@ void DTCFrontEndInterface::EVBStatus(__ARGS__)
 	}
 	catch(const std::exception& readError)
 	{
-		__FE_SS__ << "Error reading EVB error/status register 0x9370: " << readError.what();
+		__FE_SS__ << "Error reading EVB error/status register 0x9370: "
+		          << readError.what();
 		__SS_THROW__;
 	}
 
@@ -8205,17 +8238,15 @@ void DTCFrontEndInterface::EVBStatus(__ARGS__)
 			// Two newer diagnostics the hardware agent reads after every run; raw, with the one
 			// field whose meaning is known so far.  Both are SoftReset-clear, so this post-run
 			// EVB Status is the record of them before the next sequence resets the DTC.
-			const uint32_t rxBadEnd =
-			    dtc->ReadEVBRxBadEndRaw();
-			const uint32_t txRewindDiag =
-			    dtc->ReadEVBTxRewindDiagRaw();
+			const uint32_t rxBadEnd     = dtc->ReadEVBRxBadEndRaw();
+			const uint32_t txRewindDiag = dtc->ReadEVBTxRewindDiagRaw();
 			// hw agent 2026-11-09: the layout of 0x9264 depends on the bitfile of this DTC;
 			// refused_whole_frames is normal recovery, not an error
 			o << "  0x9264 (RX bad-end verdict) = 0x" << std::hex << std::setw(8)
 			  << std::setfill('0') << rxBadEnd << std::dec << std::setfill(' ') << ": "
 			  << DTCLib::DTC_Registers::FormatEVBRxBadEndText(
-			         DTCLib::DTC_Registers::DecodeEVBRxBadEnd(
-			             rxBadEnd, dtc->ReadDesignDateRaw()))
+			         DTCLib::DTC_Registers::DecodeEVBRxBadEnd(rxBadEnd,
+			                                                  dtc->ReadDesignDateRaw()))
 			  << "\n";
 			o << "  0x9268 (TX rewind diag) = 0x" << std::hex << std::setw(8)
 			  << std::setfill('0') << txRewindDiag << std::dec << std::setfill(' ')
@@ -8397,23 +8428,23 @@ void DTCFrontEndInterface::EVBStatus(__ARGS__)
 	// not, re-read it MAC-indexed and say so, rather than printing a misleading zero row.
 	std::string idleRowAddressingNote;
 	auto        readIdleRowMacIndexed = [&](uint8_t type, std::vector<uint32_t>& values) {
-        for(uint8_t d = 0; d < bramNodes; ++d)
-        {
-            const uint8_t absoluteMac = static_cast<uint8_t>(startNode + d);
-            values[d] =
-                (absoluteMac < MAX_BRAM_SLOTS)
-			               ? dtc->ReadEVBStats(DTCLib::DTC_EVBStatsType(type), absoluteMac)
-			               : 0u;
-        }
+		for(uint8_t d = 0; d < bramNodes; ++d)
+		{
+			const uint8_t absoluteMac = static_cast<uint8_t>(startNode + d);
+			values[d] =
+			    (absoluteMac < MAX_BRAM_SLOTS)
+			        ? dtc->ReadEVBStats(DTCLib::DTC_EVBStatsType(type), absoluteMac)
+			        : 0u;
+		}
 	};
 
 	for(uint8_t t = 0; t < NUM_BRAM_TYPES; ++t)
 	{
 		bool       isCounter = (t == DTCLib::DTC_EVBStatsType_RxCount ||
-                          t == DTCLib::DTC_EVBStatsType_RxMissingPacketCount ||
-                          t == DTCLib::DTC_EVBStatsType_RxByteCount ||
-                          t == DTCLib::DTC_EVBStatsType_TxIdleCount ||
-                          t == DTCLib::DTC_EVBStatsType_RxIdleCount);
+		                        t == DTCLib::DTC_EVBStatsType_RxMissingPacketCount ||
+		                        t == DTCLib::DTC_EVBStatsType_RxByteCount ||
+		                        t == DTCLib::DTC_EVBStatsType_TxIdleCount ||
+		                        t == DTCLib::DTC_EVBStatsType_RxIdleCount);
 		bool       isHex     = !isCounter;  // timestamps, sequence tags
 		const bool isIdleRow = (t == DTCLib::DTC_EVBStatsType_TxIdleCount ||
 		                        t == DTCLib::DTC_EVBStatsType_RxIdleCount);
@@ -8608,11 +8639,12 @@ void DTCFrontEndInterface::EVBTimingChainReadout(__ARGS__)
 	  << "\n";
 
 	// --- CFO link marker and heartbeat counters ---
-	const uint32_t cfoEventMarkerCount       = dtc->ReadCFOLinkEventWindowMarkerCountRaw();
-	const uint32_t cfoHeartbeatCount         = dtc->ReadCFOLinkHeartbeatCountRaw();
-	const uint32_t cfoHeartbeatForwarded     = dtc->ReadCFOHeartbeatForwardedCountRaw();
-	const uint32_t cfoHeartbeatCRCFail       = dtc->ReadCFOHeartbeatCRCFailCountRaw();
-	const uint32_t cfoHeartbeatParseIncomplete = dtc->ReadCFOHeartbeatParseIncompleteCountRaw();
+	const uint32_t cfoEventMarkerCount   = dtc->ReadCFOLinkEventWindowMarkerCountRaw();
+	const uint32_t cfoHeartbeatCount     = dtc->ReadCFOLinkHeartbeatCountRaw();
+	const uint32_t cfoHeartbeatForwarded = dtc->ReadCFOHeartbeatForwardedCountRaw();
+	const uint32_t cfoHeartbeatCRCFail   = dtc->ReadCFOHeartbeatCRCFailCountRaw();
+	const uint32_t cfoHeartbeatParseIncomplete =
+	    dtc->ReadCFOHeartbeatParseIncompleteCountRaw();
 	o << "  0xA418 CFO EWM count:     " << (cfoEventMarkerCount & 0xFFFF) << "\n";
 	o << "  0x9668 CFO HB count:      " << (cfoHeartbeatCount & 0xFFFF) << "\n";
 	o << "  0x966C CFO HB forwarded:  " << (cfoHeartbeatForwarded & 0xFFFF) << "\n";
@@ -8620,28 +8652,28 @@ void DTCFrontEndInterface::EVBTimingChainReadout(__ARGS__)
 	o << "  0x96AC CFO HB incomplete: " << (cfoHeartbeatParseIncomplete & 0xFFFF) << "\n";
 
 	// --- CFO CDC diagnostics (0x9688) ---
-	const uint32_t cfoCDCDiag         = dtc->ReadCFOCDCDiag();
-	const uint32_t parityMismatch     = (cfoCDCDiag >> 16) & 0xFFFF;
-	const uint32_t batchSlip          = cfoCDCDiag & 0xFFFF;
+	const uint32_t cfoCDCDiag     = dtc->ReadCFOCDCDiag();
+	const uint32_t parityMismatch = (cfoCDCDiag >> 16) & 0xFFFF;
+	const uint32_t batchSlip      = cfoCDCDiag & 0xFFFF;
 	o << "  0x9688 CFO CDC diag:      " << hex8(cfoCDCDiag)
 	  << "  parity=" << parityMismatch << " batchSlip=" << batchSlip << "\n";
 
 	// --- Marker delay offset (0x92B8 [8:0]; moved from 0x915C [7:0]) ---
-	const uint32_t evbPacketControl   = dtc->ReadEVBPacketControlRaw();
+	const uint32_t evbPacketControl = dtc->ReadEVBPacketControlRaw();
 	o << "  0x915C EVB pkt ctrl:      " << hex8(evbPacketControl) << "\n";
 	o << "  0x92B8 EVB marker delay:  markerDelayOffset=" << dtc->ReadEVBMarkerDelay()
 	  << "\n";
 
 	// --- EVB configuration (0x9158) ---
-	const uint32_t evbConfiguration   = dtc->ReadEVBConfigurationRaw();
+	const uint32_t evbConfiguration = dtc->ReadEVBConfigurationRaw();
 	o << "  0x9158 EVB config:        " << hex8(evbConfiguration) << "\n";
 
 	// --- EVB error/status (0x9370) ---
-	const uint32_t evbErrorFlags      = dtc->ReadEventBuilderErrorFlagsRaw();
+	const uint32_t evbErrorFlags = dtc->ReadEventBuilderErrorFlagsRaw();
 	o << "  0x9370 EVB error/status:  " << hex8(evbErrorFlags) << "\n";
 
 	// --- Retransmission (0x9174) ---
-	const uint32_t resendCount        = dtc->ReadEVBResendCountRaw();
+	const uint32_t resendCount = dtc->ReadEVBResendCountRaw();
 	o << "  0x9174 resend req/served: " << hex8(resendCount)
 	  << "  requested=" << (resendCount & 0xFFFF)
 	  << " served=" << ((resendCount >> 16) & 0xFFFF) << "\n";
@@ -8702,11 +8734,13 @@ void DTCFrontEndInterface::EVBTimingChainReadout(__ARGS__)
 void DTCFrontEndInterface::EVBPlanningGapReadOrSet(__ARGS__)
 {
 	const int planningGapInput = __GET_ARG_IN__(
-	    "Planning Gap in 10GbE transmit clocks (0x92C4[9:0]. Reset 254. Default := no change)",
+	    "Planning Gap in 10GbE transmit clocks (0x92C4[9:0]. Reset 254. Default := no "
+	    "change)",
 	    int,
 	    -1);
 	const std::string senderControlInput = __GET_ARG_IN__(
-	    "Sender Control as hex (0x9178 whole word. Bits [23:22] clock markers per send window 0 = 4 1 = 3 2 = 2 3 = 1. Default := no change)",
+	    "Sender Control as hex (0x9178 whole word. Bits [23:22] clock markers per send "
+	    "window 0 = 4 1 = 3 2 = 2 3 = 1. Default := no change)",
 	    std::string,
 	    "");
 	if(planningGapInput > 0x3FF)
@@ -8725,35 +8759,38 @@ void DTCFrontEndInterface::EVBPlanningGapReadOrSet(__ARGS__)
 		const int planningGapBefore   = static_cast<int>(dtc->ReadEVBPlanningGap());
 		const int planningGapReadBack = static_cast<int>(
 		    dtc->SetEVBPlanningGap(static_cast<uint16_t>(planningGapInput)));
-		resultSs << "  Wrote 0x92C4 = " << planningGapInput << " (was " << planningGapBefore
-		         << ", read back " << planningGapReadBack << ")"
-		         << (planningGapReadBack != planningGapInput ? "  (READ BACK DIFFERS)" : "")
+		resultSs << "  Wrote 0x92C4 = " << planningGapInput << " (was "
+		         << planningGapBefore << ", read back " << planningGapReadBack << ")"
+		         << (planningGapReadBack != planningGapInput ? "  (READ BACK DIFFERS)"
+		                                                     : "")
 		         << "\n";
 	}
 	if(!senderControlInput.empty() && senderControlInput != "Default")
 	{
 		const uint32_t senderControl =
 		    static_cast<uint32_t>(std::stoul(senderControlInput, nullptr, 0));
-		const uint32_t senderControlReadBack = dtc->SetEVBLocalChunkCapRegister(senderControl);
+		const uint32_t senderControlReadBack =
+		    dtc->SetEVBLocalChunkCapRegister(senderControl);
 		// 0x9178 [31:24] can read back a count that was not written, so compare [23:0]
 		resultSs << "  Wrote 0x9178 = 0x" << std::hex << std::setw(8) << std::setfill('0')
-		         << senderControl << " (read back 0x" << std::setw(8) << senderControlReadBack
-		         << std::dec << std::setfill(' ') << ")"
+		         << senderControl << " (read back 0x" << std::setw(8)
+		         << senderControlReadBack << std::dec << std::setfill(' ') << ")"
 		         << ((senderControlReadBack & 0x00FFFFFF) != (senderControl & 0x00FFFFFF)
 		                 ? "  (READ BACK DIFFERS)"
 		                 : "")
 		         << "\n";
 	}
 
-	const int      planningGap           = static_cast<int>(dtc->ReadEVBPlanningGap());
-	const uint32_t senderControlNow      = dtc->ReadEVBLocalChunkCapRegister();
-	const int      markersPerSendWindow  =
+	const int      planningGap      = static_cast<int>(dtc->ReadEVBPlanningGap());
+	const uint32_t senderControlNow = dtc->ReadEVBLocalChunkCapRegister();
+	const int      markersPerSendWindow =
 	    static_cast<int>(dtc->ReadEVBMarkersPerSendWindow(senderControlNow));
 	__SET_ARG_OUT__("Planning Gap", std::to_string(planningGap));
 	__SET_ARG_OUT__("Markers Per Send Window", std::to_string(markersPerSendWindow));
-	resultSs << "  Now: 0x92C4 planning gap = " << planningGap << " clocks, 0x9178 = 0x" << std::hex
-	         << std::setw(8) << std::setfill('0') << senderControlNow << std::dec
-	         << std::setfill(' ') << ", clock markers per send window = " << markersPerSendWindow
+	resultSs << "  Now: 0x92C4 planning gap = " << planningGap << " clocks, 0x9178 = 0x"
+	         << std::hex << std::setw(8) << std::setfill('0') << senderControlNow
+	         << std::dec << std::setfill(' ')
+	         << ", clock markers per send window = " << markersPerSendWindow
 	         << " (changes take effect at the next SoftReset)\n";
 	__FE_COUT__ << resultSs.str();
 	__SET_ARG_OUT__("Result", "\n" + resultSs.str());
@@ -8789,16 +8826,14 @@ void DTCFrontEndInterface::EVBMarkerDelayReadOrSet(__ARGS__)
 	__SET_ARG_OUT__(
 	    "EVB Node Count",
 	    std::to_string(static_cast<int>(dtc->ReadEVBNumberOfDestinationNodes())));
-	__SET_ARG_OUT__(
-	    "Markers Per Send Window",
-	    std::to_string(static_cast<int>(dtc->ReadEVBMarkersPerSendWindow())));
+	__SET_ARG_OUT__("Markers Per Send Window",
+	                std::to_string(static_cast<int>(dtc->ReadEVBMarkersPerSendWindow())));
 
 	if(!evbLinkEnabled)
 	{
 		// not part of event building (skipped node): nothing is written, also not the 0x9160 address
-		__SET_ARG_OUT__(
-		    "Marker Delay Offset",
-		    std::to_string(static_cast<int>(dtc->ReadEVBMarkerDelay())));
+		__SET_ARG_OUT__("Marker Delay Offset",
+		                std::to_string(static_cast<int>(dtc->ReadEVBMarkerDelay())));
 		__SET_ARG_OUT__("Offset Row", std::string(""));
 		resultSs << "  EVB link is off: not part of event building, nothing written, "
 		            "offset row not read.\n";
@@ -8812,10 +8847,10 @@ void DTCFrontEndInterface::EVBMarkerDelayReadOrSet(__ARGS__)
 		const int markerDelayBefore   = static_cast<int>(dtc->ReadEVBMarkerDelay());
 		const int markerDelayReadBack = static_cast<int>(
 		    dtc->SetEVBMarkerDelay(static_cast<uint16_t>(markerDelayOffsetInput)));
-		resultSs << "  Wrote 0x92B8[8:0]: marker delay offset = " << markerDelayOffsetInput
-		         << " (" << markerDelayOffsetInput * 5 << " ns; was " << markerDelayBefore
-		         << ", read back " << markerDelayReadBack
-		         << "; takes effect at the next SoftReset)\n";
+		resultSs << "  Wrote 0x92B8[8:0]: marker delay offset = "
+		         << markerDelayOffsetInput << " (" << markerDelayOffsetInput * 5
+		         << " ns; was " << markerDelayBefore << ", read back "
+		         << markerDelayReadBack << "; takes effect at the next SoftReset)\n";
 	}
 
 	const int markerDelayOffset = static_cast<int>(dtc->ReadEVBMarkerDelay());
@@ -8990,7 +9025,7 @@ void DTCFrontEndInterface::ExerciseLink7Reset(__ARGS__)
 		// ---- step 3: ROC links (bits 6:0) untouched ----
 		const uint32_t held9140 = dtc->ReadSERDESRXCDRLockStatusRaw();
 		const bool     rocOk = ((held9138 & 0x7F7F7F7Fu) == (base9138 & 0x7F7F7F7Fu)) &&
-		                   ((held9140 & 0x7Fu) == (base9140 & 0x7Fu));
+		                       ((held9140 & 0x7Fu) == (base9140 & 0x7Fu));
 		verdict(3,
 		        "ROC-link bits 6:0 of 0x9138 and 0x9140 unchanged while bit 7 held",
 		        rocOk,
@@ -9210,7 +9245,7 @@ void DTCFrontEndInterface::SetupEVBIdlePackets(__ARGS__)
 		                               ? static_cast<uint16_t>(idleWordsInput)
 		                               : dtc->ReadEVBIdlePacketWordCount();
 		const uint8_t  gap =
-            gapInput >= 0 ? static_cast<uint8_t>(gapInput) : dtc->ReadEVBInterpacketGap();
+		    gapInput >= 0 ? static_cast<uint8_t>(gapInput) : dtc->ReadEVBInterpacketGap();
 		dtc->SetEVBPacketControlInfo(idleWords, gap, 0);  // [7:0] is no longer used
 		o << "  Wrote 0x915C: idle words = " << idleWords << ", gap = " << (int)gap
 		  << "\n";
@@ -9224,7 +9259,8 @@ void DTCFrontEndInterface::SetupEVBIdlePackets(__ARGS__)
 		  << " (" << markerDelayOffsetInput * 5 << " ns; was " << markerDelayBefore
 		  << ", read back " << markerDelayReadBack
 		  << "; takes effect at the next SoftReset)"
-		  << (markerDelayReadBack != markerDelayOffsetInput ? "  (READ BACK DIFFERS)" : "")
+		  << (markerDelayReadBack != markerDelayOffsetInput ? "  (READ BACK DIFFERS)"
+		                                                    : "")
 		  << "\n";
 	}
 	if(idlesPerWindowInput >= 0)
@@ -9271,14 +9307,15 @@ void DTCFrontEndInterface::SetupEVBIdlePackets(__ARGS__)
 		const uint32_t readBack = dtc->SetEVBLocalChunkCapRegister(senderControl);
 		o << "  Wrote 0x9178 = 0x" << std::hex << std::setw(8) << std::setfill('0')
 		  << senderControl << " (read back 0x" << std::setw(8) << readBack << std::dec
-		  << std::setfill(' ') << "): self chunk cap " << dtc->ReadEVBLocalChunkCap(readBack)
-		  << " words, second credit read "
+		  << std::setfill(' ') << "): self chunk cap "
+		  << dtc->ReadEVBLocalChunkCap(readBack) << " words, second credit read "
 		  << (dtc->ReadEVBSecondCreditRead(readBack) ? "ON" : "off")
-		  << ", short last frame " << (dtc->ReadEVBShortLastFrame(readBack) ? "ON" : "off")
-		  << ", measured window " << (dtc->ReadEVBMeasuredWindow(readBack) ? "ON" : "off")
-		  << ", aligned start " << (dtc->ReadEVBAlignedStart(readBack) ? "ON" : "off")
-		  << ", marker fill " << (dtc->ReadEVBMarkerFill(readBack) ? "ON" : "off")
-		  << ", deep prefetch " << (dtc->ReadEVBDeepPrefetch(readBack) ? "ON" : "off")
+		  << ", short last frame "
+		  << (dtc->ReadEVBShortLastFrame(readBack) ? "ON" : "off") << ", measured window "
+		  << (dtc->ReadEVBMeasuredWindow(readBack) ? "ON" : "off") << ", aligned start "
+		  << (dtc->ReadEVBAlignedStart(readBack) ? "ON" : "off") << ", marker fill "
+		  << (dtc->ReadEVBMarkerFill(readBack) ? "ON" : "off") << ", deep prefetch "
+		  << (dtc->ReadEVBDeepPrefetch(readBack) ? "ON" : "off")
 		  // 0x9178 [31:24] is a read-only count of missing clock markers, not part of what was written
 		  << ((readBack & 0x00FFFFFF) != (senderControl & 0x00FFFFFF)
 		          ? "  (READ BACK DIFFERS: bit not in this bitfile?)"
@@ -9309,8 +9346,10 @@ void DTCFrontEndInterface::SetupEVBIdlePackets(__ARGS__)
 	const int      numberOfNodes  = dtc->ReadEVBNumberOfDestinationNodes();
 	const auto evbLinkEnable = dtc->ReadLinkEnabled(DTCLib::DTC_Link_ID::DTC_Link_EVB);
 
-	const double     windowClocks     = dtc->ReadEVBMarkersPerSendWindow() * 254.0;  // CFO markers per send window (0x9178[23:22]) at 254 clocks each
-	constexpr double clockNs          = 6.4;        // 156.25 MHz txgbeclk
+	const double windowClocks =
+	    dtc->ReadEVBMarkersPerSendWindow() *
+	    254.0;  // CFO markers per send window (0x9178[23:22]) at 254 clocks each
+	constexpr double clockNs          = 6.4;  // 156.25 MHz txgbeclk
 	const int        beatsPerIdle     = idleWords + 5 + gap;
 	const int        idlesThatFit     = static_cast<int>(windowClocks / beatsPerIdle);
 	const int        idlesRequested   = idlesPerWindow == 0 ? 1 : idlesPerWindow;
@@ -10843,8 +10882,8 @@ std::string DTCFrontEndInterface::getDetachedBufferTestEVBStatus(
 	// pad label so all values start in the same column
 	const int kvW = 48;
 	auto      kv  = [&statusSs, kvW](const std::string& label) -> std::stringstream& {
-        statusSs << std::left << std::setw(kvW) << (label + ":") << std::right;
-        return statusSs;
+		statusSs << std::left << std::setw(kvW) << (label + ":") << std::right;
+		return statusSs;
 	};
 
 	{
@@ -11259,8 +11298,7 @@ std::string DTCFrontEndInterface::getDetachedBufferTestEVBStatus(
 			// hw agent 2026-11-09: the 0x9264 counts per DTC in the run summary; the layout
 			// depends on the bitfile of this DTC.  refused_whole_frames is normal recovery
 			// and is not part of the run validity.
-			const uint32_t rxBadEnd =
-			    threadStruct->thisDTC_->ReadEVBRxBadEndRaw();
+			const uint32_t rxBadEnd   = threadStruct->thisDTC_->ReadEVBRxBadEndRaw();
 			const uint32_t designDate = threadStruct->thisDTC_->ReadDesignDateRaw();
 			kv("HW EVB RX frame ends (0x9264)")
 			    << "0x" << std::hex << std::setw(8) << std::setfill('0') << rxBadEnd
@@ -11282,11 +11320,10 @@ std::string DTCFrontEndInterface::getDetachedBufferTestEVBStatus(
 			const unsigned rewindsRefused =
 			    DTCLib::DTC_Registers::EVBRewindsRefusedCount(latestRewindRefusal);
 			kv("HW EVB rewinds refused (0x927C[31:24])")
-			    << rewindsRefused << (rewindsRefused ? "  (must be 0)" : "")
-			    << "  raw 0x" << std::hex << std::setw(8) << std::setfill('0')
-			    << latestRewindRefusal << std::dec << std::setfill(' ')
-			    << "  ring acknowledged index " << (latestRewindRefusal & 0xFFFFFu)
-			    << __E__;
+			    << rewindsRefused << (rewindsRefused ? "  (must be 0)" : "") << "  raw 0x"
+			    << std::hex << std::setw(8) << std::setfill('0') << latestRewindRefusal
+			    << std::dec << std::setfill(' ') << "  ring acknowledged index "
+			    << (latestRewindRefusal & 0xFFFFFu) << __E__;
 		}
 		catch(const std::exception& e)
 		{
@@ -11408,9 +11445,9 @@ void DTCFrontEndInterface::handleDetachedSubevent(
 	        : threadStruct->evbNumDestNodesOther_;
 	// subevents expected per (merged) event before the expected tag advances, and the
 	// stride between DTC_0's consecutive base tags
-	const size_t   expectedSources = threadStruct->inEVBMode_
-	                                     ? size_t(evbN) + (merging ? size_t(evbNOther) : 0)
-	                                     : (merging ? 2 : 1);
+	const size_t expectedSources = threadStruct->inEVBMode_
+	                                   ? size_t(evbN) + (merging ? size_t(evbNOther) : 0)
+	                                   : (merging ? 2 : 1);
 	const uint64_t stride =
 	    threadStruct->inEVBMode_ ? evbN : (threadStruct->skipBy32_ ? 32 : 1);
 	const bool     useSourceSet = threadStruct->inEVBMode_ || merging;
@@ -12096,8 +12133,9 @@ try
 		{
 			// hw agent 2026-11-06: one poll right after the readers start, before any traffic
 			if(ii == 0)
-				__GEN_COUT_WARN__ << "EVB TX rewind diag at READER START (before traffic): "
-				                  << formatEVBTxRewindDiag(threadStruct->thisDTC_) << __E__;
+				__GEN_COUT_WARN__
+				    << "EVB TX rewind diag at READER START (before traffic): "
+				    << formatEVBTxRewindDiag(threadStruct->thisDTC_) << __E__;
 			__GEN_COUTT__ << "get the data requested via ->GetEVBDataAsEvents(...)"
 			              << " nextEventWindowTag=" << threadStruct->nextEventWindowTag_
 			              << " iteration=" << ii
@@ -12110,11 +12148,11 @@ try
 			}
 			auto loopLapStart = std::chrono::steady_clock::now();
 			auto loopLap      = [&loopLapStart](std::atomic<uint64_t>& accumulator) {
-                const auto now = std::chrono::steady_clock::now();
-                accumulator += std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                   now - loopLapStart)
-                                   .count();
-                loopLapStart = now;
+				const auto now = std::chrono::steady_clock::now();
+				accumulator += std::chrono::duration_cast<std::chrono::nanoseconds>(
+				                   now - loopLapStart)
+				                   .count();
+				loopLapStart = now;
 			};
 			++threadStruct->evbLoopIterations_;
 			auto events = threadStruct->thisDTC_->GetEVBDataAsEvents(
@@ -12270,13 +12308,14 @@ try
 						    << "EVB TX rewind diag at NEW sticky bit(s) 0x" << std::hex
 						    << std::setw(4) << std::setfill('0') << newStickyBits
 						    << " (0x9370 = 0x" << std::setw(8) << evbErr << std::dec
-						    << std::setfill(' ') << "): "
-						    << formatEVBTxRewindDiag(threadStruct->thisDTC_)
+						    << std::setfill(' ')
+						    << "): " << formatEVBTxRewindDiag(threadStruct->thisDTC_)
 						    << "; iteration #" << ii << ", SubEvents received so far = "
 						    << threadStruct->subeventsCount_ << ", "
 						    << (threadStruct->evbTrafficStarted_
 						            ? std::to_string(
-						                  std::chrono::duration_cast<std::chrono::microseconds>(
+						                  std::chrono::duration_cast<
+						                      std::chrono::microseconds>(
 						                      std::chrono::steady_clock::now() -
 						                      threadStruct->evbTrafficStartTime_)
 						                      .count() /
@@ -12342,8 +12381,8 @@ try
 					}
 					catch(const std::exception& e)
 					{
-						__GEN_COUT_WARN__ << "EVB offset row snapshot failed: " << e.what()
-						                  << __E__;
+						__GEN_COUT_WARN__
+						    << "EVB offset row snapshot failed: " << e.what() << __E__;
 					}
 				}
 				const auto check =
@@ -12494,7 +12533,7 @@ try
 					lastCount = now;
 				}
 			}
-		}                                        // end EVB mode handling
+		}  // end EVB mode handling
 		else if(!threadStruct->inSubeventMode_)  //treat as an Event
 		{
 			__GEN_COUTT__ << "get the data requested as events via ->GetData(...)"
@@ -12669,7 +12708,7 @@ try
 					lastCount = now;
 				}
 			}
-		}     // end Sub Event handling
+		}  // end Sub Event handling
 		else  //extract Subevent as Events
 		{
 			__GEN_COUTT__ << "get the data requested as subevents via "
@@ -13313,7 +13352,7 @@ void DTCFrontEndInterface::BufferTest(__ARGS__)
 
 	std::string filename = "/macroOutput_" + std::to_string(time(0)) + "_" +
 	                       std::to_string(clock()) + ".bin";
-	FILE* fp = nullptr;
+	FILE*       fp       = nullptr;
 	if(saveBinaryDataToFile)
 	{
 		filename = std::string(__ENV__("OTSDAQ_DATA")) + "/" + getInterfaceUID() + "_" +
@@ -13637,8 +13676,8 @@ void DTCFrontEndInterface::BufferTest(__ARGS__)
 
 				ostr << std::endl << std::endl;
 			}  //end Sub Event loop (should only be one Sub Event)
-		}      //end primary Sub Event loop
-	}          // end Sub Event handling
+		}  //end primary Sub Event loop
+	}  // end Sub Event handling
 
 	if(fp)
 		fclose(fp);  //close binary file
@@ -13738,7 +13777,7 @@ void DTCFrontEndInterface::PatternTest(__ARGS__)
 
 	std::string filename = "/macroOutput_" + std::to_string(time(0)) + "_" +
 	                       std::to_string(clock()) + "_pattern.bin";
-	FILE* fp = nullptr;
+	FILE*       fp       = nullptr;
 	if(saveBinaryDataToFile)
 	{
 		filename = std::string(__ENV__("OTSDAQ_DATA")) + "/" + filename;
@@ -14059,8 +14098,8 @@ void DTCFrontEndInterface::PatternTest(__ARGS__)
 
 				ostr << std::endl << std::endl;
 			}  //end Sub Event loop (should only be one Sub Event)
-		}      //end primary Sub Event loop
-	}          // end Sub Event handling
+		}  //end primary Sub Event loop
+	}  // end Sub Event handling
 
 	if(fp)
 		fclose(fp);  //close binary file
@@ -14286,7 +14325,7 @@ void DTCFrontEndInterface::ValidateDTCControlRegisters(__ARGS__)
 				__SS_THROW__;
 			}
 		}  // end bit loop
-	}      // end iloop loop
+	}  // end iloop loop
 
 	// Test block writes/reads
 
@@ -14410,7 +14449,7 @@ void DTCFrontEndInterface::loopbackTest(int step)
 	// TODO: read from configuration
 	const int          ROCsPerDTC   = 6;
 	const unsigned int DTCsPerChain = 8;  //getConfigurationManager()
-	    //->getNode("/Mu2eGlobalsTable/SyncDemoConfig/DTCsPerChain").getValue<unsigned int>();
+	//->getNode("/Mu2eGlobalsTable/SyncDemoConfig/DTCsPerChain").getValue<unsigned int>();
 
 	unsigned int n_steps = DTCsPerChain * ROCsPerDTC;  // 6 * 10 = 60
 
@@ -15413,9 +15452,7 @@ class OtsRocPort : public rocflash::RocPort
 	OtsRocPort& operator=(const OtsRocPort&) = delete;
 	std::string name() const override { return name_; }
 	uint16_t    readRegister(uint16_t address) override
-	{
-		return roc_->readRegister(address);
-	}
+	{ return roc_->readRegister(address); }
 	void writeBlock(const std::vector<uint16_t>& words, uint16_t address) override
 	{
 		std::vector<DTCLib::roc_data_t> w(words.begin(), words.end());
@@ -15476,9 +15513,9 @@ void DTCFrontEndInterface::ProgramROCsSafe(__ARGS__)
 	    -1 /* ALL */);
 	std::string imagePath = __GET_ARG_IN__("Path to SPI image file (.spi)", std::string);
 	std::string sha256    = __GET_ARG_IN__(
-        "Expected SHA-256 of the SPI image (Default := read the .sha256 file next to the "
-	       "image)",
-        std::string);
+	    "Expected SHA-256 of the SPI image (Default := read the .sha256 file next to the "
+	    "image)",
+	    std::string);
 	uint32_t startAddress = __GET_ARG_IN__(
 	    "SPI flash start address (Default := 0x1010000)", uint32_t, 0x1010000);
 	bool writeImage = __GET_ARG_IN__(
@@ -15575,9 +15612,7 @@ void DTCFrontEndInterface::ProgramROCsSafe(__ARGS__)
 		std::atomic<bool>& run;
 		const bool         wasRunning;
 		explicit SlowControlsPause(std::atomic<bool>& r) : run(r), wasRunning(r.load())
-		{
-			run = false;
-		}
+		{ run = false; }
 		~SlowControlsPause() { run = wasRunning; }
 	} slowControlsPause(slowControlsWorkLoopShouldRun_);
 	if(slowControlsPause.wasRunning)
