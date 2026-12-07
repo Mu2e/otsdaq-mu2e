@@ -321,9 +321,9 @@ if [[ ${opt_develop:-0} -eq 1 ]];then
         done
         if ! [ -d offline ];then
             if [ $opt_w -eq 0 ];then
-                git clone https://github.com/Mu2e/tdaq-offline.git offline
+                git clone https://github.com/Mu2e/tdaq-offline.git offline -b main
             else
-                git clone git@github.com:Mu2e/tdaq-offline.git offline
+                git clone git@github.com:Mu2e/tdaq-offline.git offline -b main
             fi
         else
             cd offline
