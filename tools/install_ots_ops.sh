@@ -14,12 +14,12 @@ TARGET_DIR="$1"
 # ==========================================
 # Configuration Variables
 # ==========================================
-SPACK_SCRIPT_URL="https://raw.githubusercontent.com/Mu2e/otsdaq_mu2e/refs/heads/develop/tools/mu2e-quick-spack-start_v0.28.sh"
+SPACK_SCRIPT_URL="https://raw.githubusercontent.com/Mu2e/otsdaq_mu2e/refs/heads/develop/tools/mu2e-quick-spack-start_v1.1.sh"
 SPACK_SCRIPT_NAME="mu2e-quick-spack-start.sh"
 CONFIG_REPO="git@github.com:Mu2e/otsdaq_mu2e_config.git"
 SECRETS_DIR="$HOME/.secrets"
 
-SUBSYSTEMS=("shift" "trigger" "cfo" "calo" "crv" "stm" "dcs" "dqm" "tracker")
+SUBSYSTEMS=("shift" "trigger" "cfo" "calo" "crv" "stm" "dcs" "dqm" "tracker" "sync")
 
 # ==========================================
 # Workspace Setup
@@ -96,7 +96,7 @@ fi
 # Cleanup spack install artifacts
 # ==========================================
 echo "Cleaning up install artifacts..."
-rm -f setup-env.sh setup_spack_build_system_v0.28.sh fonts.* mu2e-quick-spack-start.sh mu2e-quick-spack-start.lastrun.sh
+rm -f setup-env.sh setup_spack_build_system_*.sh fonts.* mu2e-quick-spack-start.sh mu2e-quick-spack-start.lastrun.sh
 
 # ==========================================
 # Configuration and Secrets
