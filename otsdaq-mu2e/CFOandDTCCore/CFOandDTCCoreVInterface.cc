@@ -2571,8 +2571,29 @@ void CFOandDTCCoreVInterface::cacheFirmwareRunConditions(void)
 	};
 	cacheField("firmware_version", [&] { return registers->ReadDesignVersionNumber(); });
 	cacheField("firmware_design_date", [&] { return registers->ReadDesignDate(); });
-	cacheField("firmware_design_type", [&] { return registers->ReadDesignType(); });
-	cacheField("firmware_link_speed", [&] { return registers->ReadDesignLinkSpeed(); });
+	//the CFO firmware leaves the design type and link speed bits of the design version
+	//	register at zero, so for the CFO take the type from the design date register and
+	//	report the 4.0 Gbps link speed the CFO firmware is built for
+	bool isCFOFirmware = false;
+	try
+	{
+		isCFOFirmware = registers->isCFODesignFlavour();
+	}
+	catch(const std::exception& e)
+	{
+		__FE_COUT__ << "Could not read the design date to identify CFO firmware: " << e.what()
+		            << __E__;
+	}
+	if(isCFOFirmware)
+	{
+		runConditions_["firmware_design_type"] = "C";
+		runConditions_["firmware_link_speed"]  = "4.0Gbps";
+	}
+	else
+	{
+		cacheField("firmware_design_type", [&] { return registers->ReadDesignType(); });
+		cacheField("firmware_link_speed", [&] { return registers->ReadDesignLinkSpeed(); });
+	}
 	cacheField("vivado_version", [&] { return registers->ReadVivadoVersionNumber(); });
 	cacheField("device_uid", [&] { return registers->getDeviceUID(); });
 	cacheField("device_index",
