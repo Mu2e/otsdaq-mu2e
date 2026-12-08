@@ -48,6 +48,7 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 	void         stop(void) override;
 	bool         running(void) override;
 	unsigned int getMinReadyForEventGenerationStartIteration(void) const override;
+	unsigned int getMaxReadyForEventGenerationStopIteration(void) const override;
 
 	// emulator handlers
 	//----------------

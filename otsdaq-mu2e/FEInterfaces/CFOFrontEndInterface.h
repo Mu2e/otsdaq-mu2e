@@ -32,6 +32,8 @@ class CFOFrontEndInterface : public CFOandDTCCoreVInterface
 	void         stop(void) override;
 	bool         running(void) override;
 	unsigned int getMinReadyForEventGenerationStartIteration(void) const override;
+	// Note: the CFO does not override getMaxReadyForEventGenerationStopIteration();
+	//	it stops event generation at the step the rest of the system declared.
 
 	// CFO specific items
 	//----------------
