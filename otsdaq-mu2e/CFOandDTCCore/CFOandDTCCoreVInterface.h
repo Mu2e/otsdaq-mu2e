@@ -124,6 +124,12 @@ class CFOandDTCCoreVInterface : public FEVInterface
 	static const unsigned int CONFIG_SUBSYSTEM_ITERATION_CFO_SUBSYSTEM      = 0;  // CFO + any DTCs in the CFO's subsystem
 	static const unsigned int CONFIG_SUBSYSTEM_ITERATION_DETECTOR_SUBSYSTEM = 1;  // DTCs in subsystems without a CFO
 
+	// Stop steps, ordered across subsystems (see doc/Start_and_Stop_Step_Ordering.md).
+	// The CFO stops event generation at getSystemMaxReadyForEventGenerationStopIteration();
+	// the DTCs stop this many steps after that, and the ARTDAQSupervisors one step after the
+	// DTCs (environment variable OTS_ARTDAQ_STOP_ITERATION_OFFSET = this value).
+	static const unsigned int STOP_SUBSYSTEM_ITERATION_OFFSET_DTC = 1;
+
 	// Configure phase layout for EventBuildingMode. Phases are plain-iteration offsets within
 	// one subsystem's pass (see configPhase()), not global iteration numbers.
 	static const int CONFIG_PHASE_ESTABLISH_CLOCKS_A            = 0;   // Phase 1a: Establish Clocks — CFO + DTCs w/o real ROCs
