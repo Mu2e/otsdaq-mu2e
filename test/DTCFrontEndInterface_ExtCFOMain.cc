@@ -66,7 +66,8 @@ try
 	std::string supervisorContextUID_     = "calo_03_FEContext";
 	std::string supervisorApplicationUID_ = "Calo03FEContext";
 	std::string feUID_ =
-	    deviceIndex == 0 ? "caloDTC4" : "caloDTC5";  //caloDTC4 for Device0 and caloDTC5 for Device1
+	    deviceIndex == 0 ? "caloDTC4"
+	                     : "caloDTC5";  //caloDTC4 for Device0 and caloDTC5 for Device1
 	std::string theConfigurationPath_ =
 	    supervisorContextUID_ + "/LinkToApplicationTable/" + supervisorApplicationUID_ +
 	    "/LinkToSupervisorTable/LinkToFEInterfaceTable/" + feUID_ + "/LinkToFETypeTable";

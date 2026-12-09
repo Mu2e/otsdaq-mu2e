@@ -930,11 +930,11 @@ void CFOFrontEndInterface::LoopbackTest(__ARGS__)
 					// 	 << measuredDelay << __E__;
 					//   }
 				}  //end ROC delay measure loop
-			}      //end DTC loop
+			}  //end DTC loop
 			__COUTT__ << "Loopback try cableDelayMeasureAnyDone="
 			          << cableDelayMeasureAnyDone << " retries=" << retries << __E__;
 		}  //end result check loop
-	}      //end tests loop
+	}  //end tests loop
 
 	// write out the tree data if requested
 	for(auto entry : roc_results)
@@ -1797,7 +1797,7 @@ void CFOFrontEndInterface::configure(void)
 	// links in the chain of CFO->DTC0->DTC1->...DTCN
 
 	const int number_of_system_configs = 2;  // if < 0, keep trying until links are OK.
-	    // If > 0, go through configuration steps this many times
+	// If > 0, go through configuration steps this many times
 	int       config_clock = configure_clock_;  // 1 = yes, 0 = no
 	const int reset_tx     = 1;                 // 1 = yes, 0 = no
 
@@ -2959,9 +2959,7 @@ void CFOFrontEndInterface::stop(void)
 
 //==============================================================================
 unsigned int CFOFrontEndInterface::getMinReadyForEventGenerationStartIteration(void) const
-{
-	return 2;
-}  // end getMinReadyForEventGenerationStartIteration()
+{ return 2; }  // end getMinReadyForEventGenerationStartIteration()
 
 //==============================================================================
 bool CFOFrontEndInterface::running(void)
@@ -3336,8 +3334,8 @@ void CFOFrontEndInterface::SetRunplan(__ARGS__)
 {
 	const std::string SOURCE_BASE_PATH =
 	    std::string(__ENV__("OTS_SOURCE")) + "/mu2e-pcie-utils/cfoInterfaceLib/";
-	const std::string binFilename = __GET_ARG_IN__(
-	    "Binary Run File", std::string, SOURCE_BASE_PATH + "Commands.bin");
+	const std::string binFilename =
+	    __GET_ARG_IN__("Binary Run File", std::string, SOURCE_BASE_PATH + "Commands.bin");
 	const std::string runPlanAddressInput = __GET_ARG_IN__(
 	    "Run Plan Address (Offspill = 0, Onspill = 256, <address>, Default := Offspill)",
 	    std::string,
@@ -3890,10 +3888,12 @@ std::string CFOFrontEndInterface::installDefaultOnAndOffSpillRunPlans()
 	    std::string(__ENV__("OTS_SOURCE")) + "/mu2e-pcie-utils/cfoInterfaceLib/";
 	const std::string OUTPUT_BASE_PATH = std::string(__ENV__("OTSDAQ_DATA")) + "/";
 
-	const std::string offspillTextFilename   = SOURCE_BASE_PATH + "OffspillRunPlan.txt";
-	const std::string onspillTextFilename    = SOURCE_BASE_PATH + "OnspillRunPlan.txt";
-	const std::string offspillBinaryFilename = OUTPUT_BASE_PATH + "Mu2eCFOOffspillRunPlan.bin";
-	const std::string onspillBinaryFilename  = OUTPUT_BASE_PATH + "Mu2eCFOOnspillRunPlan.bin";
+	const std::string offspillTextFilename = SOURCE_BASE_PATH + "OffspillRunPlan.txt";
+	const std::string onspillTextFilename  = SOURCE_BASE_PATH + "OnspillRunPlan.txt";
+	const std::string offspillBinaryFilename =
+	    OUTPUT_BASE_PATH + "Mu2eCFOOffspillRunPlan.bin";
+	const std::string onspillBinaryFilename =
+	    OUTPUT_BASE_PATH + "Mu2eCFOOnspillRunPlan.bin";
 
 	std::stringstream resultSs;
 
@@ -4034,9 +4034,7 @@ void CFOFrontEndInterface::initDetachedBufferTest(uint64_t initialEventWindowTag
 //==============================================================================
 uint64_t CFOFrontEndInterface::getDetachedBufferTestReceivedCount(
     std::shared_ptr<CFOFrontEndInterface::DetachedBufferTestThreadStruct> threadStruct)
-{
-	return threadStruct->subeventsCount_;
-}  //end getDetachedBufferTestReceivedCount()
+{ return threadStruct->subeventsCount_; }  //end getDetachedBufferTestReceivedCount()
 
 //==============================================================================
 // getHeartbeatSpillCountersStatus
@@ -4049,8 +4047,8 @@ uint64_t CFOFrontEndInterface::getDetachedBufferTestReceivedCount(
 //	A Soft Reset clears them.
 std::string CFOFrontEndInterface::getHeartbeatSpillCountersStatus()
 {
-	const uint32_t HEARTBEAT_COUNT_MASK              = 0xFFFFFF;  //counters are 24 bits
-	const uint32_t TIME_BETWEEN_READS_MS             = 100;
+	const uint32_t HEARTBEAT_COUNT_MASK  = 0xFFFFFF;  //counters are 24 bits
+	const uint32_t TIME_BETWEEN_READS_MS = 100;
 
 	const uint32_t firstOnspillHeartbeatCount =
 	    thisCFO_->ReadTransmitOnSpillHeartbeatPacketCount();
@@ -4127,34 +4125,37 @@ std::string CFOFrontEndInterface::getDetachedBufferTestStatus(
 		statusSs << "Detached thread running:"
 		         << (threadStruct->running_ ? "true" : "false") << __E__;
 		statusSs << "Subevents count:" << threadStruct->subeventsCount_ << __E__;
-		statusSs << "Off-Spill events count:" << threadStruct->offspillEventsCount_ << __E__;
-		statusSs << "On-Spill events count:" << threadStruct->onspillEventsCount_ << __E__;
-		statusSs << "Null events count (included in Off-Spill):" << threadStruct->nullEventsCount_ << __E__;
+		statusSs << "Off-Spill events count:" << threadStruct->offspillEventsCount_
+		         << __E__;
+		statusSs << "On-Spill events count:" << threadStruct->onspillEventsCount_
+		         << __E__;
+		statusSs << "Null events count (included in Off-Spill):"
+		         << threadStruct->nullEventsCount_ << __E__;
 		for(int i = 0; i < 2; ++i)
 		{
-			const auto& eventDurationCounts = (i == 1)
-			                                      ? threadStruct->onspillEventDurationCounts_
-			                                      : threadStruct->offspillEventDurationCounts_;
-			const uint64_t totalEventsCount = (i == 1) ? threadStruct->onspillEventsCount_.load()
-			                                           : threadStruct->offspillEventsCount_.load();
+			const auto& eventDurationCounts =
+			    (i == 1) ? threadStruct->onspillEventDurationCounts_
+			             : threadStruct->offspillEventDurationCounts_;
+			const uint64_t totalEventsCount =
+			    (i == 1) ? threadStruct->onspillEventsCount_.load()
+			             : threadStruct->offspillEventsCount_.load();
 
 			//list the widths with the most events first
 			std::vector<std::pair<uint16_t, uint64_t>> eventDurationCountsByCount(
 			    eventDurationCounts.begin(), eventDurationCounts.end());
-			std::stable_sort(
-			    eventDurationCountsByCount.begin(),
-			    eventDurationCountsByCount.end(),
-			    [](const std::pair<uint16_t, uint64_t>& leftPair,
-			       const std::pair<uint16_t, uint64_t>& rightPair) {
-				    return leftPair.second > rightPair.second;
-			    });
+			std::stable_sort(eventDurationCountsByCount.begin(),
+			                 eventDurationCountsByCount.end(),
+			                 [](const std::pair<uint16_t, uint64_t>& leftPair,
+			                    const std::pair<uint16_t, uint64_t>& rightPair) {
+				                 return leftPair.second > rightPair.second;
+			                 });
 
 			const size_t MAX_SHOWN_WIDTHS_COUNT = 10;
 			const size_t shownWidthsCount =
 			    std::min(MAX_SHOWN_WIDTHS_COUNT, eventDurationCountsByCount.size());
 
-			statusSs << ((i == 1) ? "On-Spill" : "Off-Spill") << " event widths: "
-			         << totalEventsCount << " total events in "
+			statusSs << ((i == 1) ? "On-Spill" : "Off-Spill")
+			         << " event widths: " << totalEventsCount << " total events in "
 			         << eventDurationCounts.size() << " bins";
 			if(eventDurationCountsByCount.size() > shownWidthsCount)
 				statusSs << " (showing the " << shownWidthsCount
@@ -4170,7 +4171,8 @@ std::string CFOFrontEndInterface::getDetachedBufferTestStatus(
 				         << eventDurationCountPair.first
 				         << " clocks): " << eventDurationCountPair.second << " events";
 				if(totalEventsCount)
-					statusSs << " (" << 100.0 * eventDurationCountPair.second / totalEventsCount
+					statusSs << " ("
+					         << 100.0 * eventDurationCountPair.second / totalEventsCount
 					         << "%)";
 				statusSs << __E__;
 			}
@@ -4185,10 +4187,11 @@ std::string CFOFrontEndInterface::getDetachedBufferTestStatus(
 		{
 			const auto& transitionDurationCounts =
 			    (i == 0) ? threadStruct->lastOffspillBeforeOnspillDurationCounts_
-			    : (i == 1) ? threadStruct->lastOnspillBeforeOffspillDurationCounts_
-			               : threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_;
+			    : (i == 1)
+			        ? threadStruct->lastOnspillBeforeOffspillDurationCounts_
+			        : threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_;
 			const std::string transitionLabel =
-			    (i == 0) ? "Last Off-Spill before On-Spill"
+			    (i == 0)   ? "Last Off-Spill before On-Spill"
 			    : (i == 1) ? "Last On-Spill before Off-Spill"
 			               : "2nd to last On-Spill before Off-Spill";
 
@@ -4198,21 +4201,19 @@ std::string CFOFrontEndInterface::getDetachedBufferTestStatus(
 
 			std::vector<std::pair<uint16_t, uint64_t>> transitionDurationCountsByCount(
 			    transitionDurationCounts.begin(), transitionDurationCounts.end());
-			std::stable_sort(
-			    transitionDurationCountsByCount.begin(),
-			    transitionDurationCountsByCount.end(),
-			    [](const std::pair<uint16_t, uint64_t>& leftPair,
-			       const std::pair<uint16_t, uint64_t>& rightPair) {
-				    return leftPair.second > rightPair.second;
-			    });
+			std::stable_sort(transitionDurationCountsByCount.begin(),
+			                 transitionDurationCountsByCount.end(),
+			                 [](const std::pair<uint16_t, uint64_t>& leftPair,
+			                    const std::pair<uint16_t, uint64_t>& rightPair) {
+				                 return leftPair.second > rightPair.second;
+			                 });
 
 			const size_t MAX_SHOWN_WIDTHS_COUNT = 10;
 			const size_t shownWidthsCount =
 			    std::min(MAX_SHOWN_WIDTHS_COUNT, transitionDurationCountsByCount.size());
 
-			statusSs << transitionLabel << " event widths: "
-			         << totalTransitionCount << " events in "
-			         << transitionDurationCounts.size() << " bins";
+			statusSs << transitionLabel << " event widths: " << totalTransitionCount
+			         << " events in " << transitionDurationCounts.size() << " bins";
 			if(transitionDurationCountsByCount.size() > shownWidthsCount)
 				statusSs << " (showing the " << shownWidthsCount
 				         << " bins with the most events)";
@@ -4227,15 +4228,16 @@ std::string CFOFrontEndInterface::getDetachedBufferTestStatus(
 				         << durationCountPair.first
 				         << " clocks): " << durationCountPair.second << " events";
 				if(totalTransitionCount)
-					statusSs << " (" << 100.0 * durationCountPair.second / totalTransitionCount
+					statusSs << " ("
+					         << 100.0 * durationCountPair.second / totalTransitionCount
 					         << "%)";
 				statusSs << __E__;
 			}
 			if(transitionDurationCountsByCount.size() > shownWidthsCount)
 				statusSs << "\t all other "
 				         << transitionDurationCountsByCount.size() - shownWidthsCount
-				         << " bins: " << totalTransitionCount - shownEventsCount << " events"
-				         << __E__;
+				         << " bins: " << totalTransitionCount - shownEventsCount
+				         << " events" << __E__;
 		}
 
 		for(int i = 0; i < 2; ++i)
@@ -4254,9 +4256,9 @@ std::string CFOFrontEndInterface::getDetachedBufferTestStatus(
 			}
 
 			statusSs << ((i == 1) ? "On-Spill" : "Off-Spill")
-			         << " period durations: " << totalSpillPeriodsCount
-			         << " events in "
-			         << std::min(spillPeriodDurationCounts.size(), MAXIMUM_SPILL_PERIOD_BARS)
+			         << " period durations: " << totalSpillPeriodsCount << " events in "
+			         << std::min(spillPeriodDurationCounts.size(),
+			                     MAXIMUM_SPILL_PERIOD_BARS)
 			         << " bins";
 			if(totalSpillPeriodsCount)
 				statusSs << ", shortest "
@@ -4354,7 +4356,7 @@ std::string CFOFrontEndInterface::getDetachedBufferTestEventWidthPlot(
     std::shared_ptr<CFOFrontEndInterface::DetachedBufferTestThreadStruct> threadStruct)
 {
 	const double EVENT_DURATION_CLOCK_PERIOD_US = 0.025;
-	const size_t MAXIMUM_BARS_FOR_LEVEL_TEXT = 12;
+	const size_t MAXIMUM_BARS_FOR_LEVEL_TEXT    = 12;
 
 	std::stringstream plotlySs, layoutAxesSs, panelTitlesSs;
 	plotlySs << R"({"data":[)";
@@ -4362,23 +4364,26 @@ std::string CFOFrontEndInterface::getDetachedBufferTestEventWidthPlot(
 	// rows can have different numbers of panels, so each panel is placed explicitly
 	//	(instead of with a Plotly grid): returns the "domain" and "anchor" of the x axis
 	//	and the y axis of a panel
-	const int    PLOT_ROWS_COUNT       = 3;
-	const double PANEL_HORIZONTAL_GAP  = 0.15;  // fraction of the panel cell width
+	const int    PLOT_ROWS_COUNT      = 3;
+	const double PANEL_HORIZONTAL_GAP = 0.15;  // fraction of the panel cell width
 	// the bar labels are drawn below each panel, so most of the space between rows is left
 	//	below the panel
-	const double PANEL_BOTTOM_GAP      = 0.35;  // fraction of the panel cell height
-	const double PANEL_TOP_GAP         = 0.05;  // fraction of the panel cell height
-	auto panelAxesPosition = [&](int                rowIndex,
-	                             int                columnIndex,
-	                             int                columnsCount,
-	                             const std::string& axisSuffix) {
+	const double PANEL_BOTTOM_GAP  = 0.35;  // fraction of the panel cell height
+	const double PANEL_TOP_GAP     = 0.05;  // fraction of the panel cell height
+	auto         panelAxesPosition = [&](int                rowIndex,
+	                                     int                columnIndex,
+	                                     int                columnsCount,
+	                                     const std::string& axisSuffix) {
 		const double cellWidth  = 1.0 / columnsCount;
 		const double cellHeight = 1.0 / PLOT_ROWS_COUNT;
-		const double cellBottom = 1.0 - (rowIndex + 1) * cellHeight;  // row 0 is the top row
+		const double cellBottom =
+		    1.0 - (rowIndex + 1) * cellHeight;  // row 0 is the top row
 		std::stringstream xAxisPositionSs, yAxisPositionSs;
 		xAxisPositionSs << R"("domain":[)"
-		                << columnIndex * cellWidth + cellWidth * PANEL_HORIZONTAL_GAP / 2 << ","
-		                << (columnIndex + 1) * cellWidth - cellWidth * PANEL_HORIZONTAL_GAP / 2
+		                << columnIndex * cellWidth + cellWidth * PANEL_HORIZONTAL_GAP / 2
+		                << ","
+		                << (columnIndex + 1) * cellWidth -
+		                       cellWidth * PANEL_HORIZONTAL_GAP / 2
 		                << R"(],"anchor":"y)" << axisSuffix << R"(",)";
 		yAxisPositionSs << R"("domain":[)" << cellBottom + cellHeight * PANEL_BOTTOM_GAP
 		                << "," << cellBottom + cellHeight - cellHeight * PANEL_TOP_GAP
@@ -4393,7 +4398,8 @@ std::string CFOFrontEndInterface::getDetachedBufferTestEventWidthPlot(
 	                         const std::string& panelTitle) {
 		const double cellWidth  = 1.0 / columnsCount;
 		const double cellHeight = 1.0 / PLOT_ROWS_COUNT;
-		const double cellBottom = 1.0 - (rowIndex + 1) * cellHeight;  // row 0 is the top row
+		const double cellBottom =
+		    1.0 - (rowIndex + 1) * cellHeight;  // row 0 is the top row
 		if(!panelTitlesSs.str().empty())
 			panelTitlesSs << ",";
 		panelTitlesSs << R"({"text":")" << panelTitle
@@ -4419,38 +4425,56 @@ std::string CFOFrontEndInterface::getDetachedBufferTestEventWidthPlot(
 		};
 
 		uint64_t lastOffspillBeforeOnspillTotal = 0;
-		for(const auto& durationCountPair : threadStruct->lastOffspillBeforeOnspillDurationCounts_)
+		for(const auto& durationCountPair :
+		    threadStruct->lastOffspillBeforeOnspillDurationCounts_)
 			lastOffspillBeforeOnspillTotal += durationCountPair.second;
 
 		uint64_t lastOnspillBeforeOffspillTotal = 0;
-		for(const auto& durationCountPair : threadStruct->lastOnspillBeforeOffspillDurationCounts_)
+		for(const auto& durationCountPair :
+		    threadStruct->lastOnspillBeforeOffspillDurationCounts_)
 			lastOnspillBeforeOffspillTotal += durationCountPair.second;
 
 		uint64_t secondToLastOnspillBeforeOffspillTotal = 0;
-		for(const auto& durationCountPair : threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_)
+		for(const auto& durationCountPair :
+		    threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_)
 			secondToLastOnspillBeforeOffspillTotal += durationCountPair.second;
 
 		const PanelDescriptor panelDescriptors[] = {
 		    {threadStruct->offspillEventDurationCounts_,
 		     "Off-Spill",
 		     threadStruct->offspillEventsCount_.load(),
-		     "", 0, 0, 2},
+		     "",
+		     0,
+		     0,
+		     2},
 		    {threadStruct->onspillEventDurationCounts_,
 		     "On-Spill",
 		     threadStruct->onspillEventsCount_.load(),
-		     "2", 0, 1, 2},
+		     "2",
+		     0,
+		     1,
+		     2},
 		    {threadStruct->lastOffspillBeforeOnspillDurationCounts_,
 		     "Last Off-Spill before On-Spill",
 		     lastOffspillBeforeOnspillTotal,
-		     "3", 1, 0, 3},
+		     "3",
+		     1,
+		     0,
+		     3},
 		    {threadStruct->lastOnspillBeforeOffspillDurationCounts_,
 		     "Last On-Spill before Off-Spill",
 		     lastOnspillBeforeOffspillTotal,
-		     "4", 1, 1, 3},
+		     "4",
+		     1,
+		     1,
+		     3},
 		    {threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_,
 		     "2nd to last On-Spill before Off-Spill",
 		     secondToLastOnspillBeforeOffspillTotal,
-		     "7", 1, 2, 3},
+		     "7",
+		     1,
+		     2,
+		     3},
 		};
 
 		for(int panelIndex = 0; panelIndex < 5; ++panelIndex)
@@ -4487,26 +4511,28 @@ std::string CFOFrontEndInterface::getDetachedBufferTestEventWidthPlot(
 
 			if(panelIndex > 0)
 				plotlySs << ",";
-			plotlySs << R"({"x":[)" << eventWidthsSs.str() << R"(],"y":[)"
-			         << eventCountsSs.str() << R"(],"customdata":[)"
-			         << eventClocksSs.str() << R"(],"text":[)" << eventCountsSs.str()
-			         << R"(],"textposition":"outside","cliponaxis":false,"textangle":)"
-			         << (panel.durationCounts.size() > MAXIMUM_BARS_FOR_LEVEL_TEXT ? -90 : 0)
-			         << R"(,"hovertemplate":"%{x} (%{customdata} clocks)<br>%{y} events<extra></extra>",)"
-			         << R"("type":"bar","showlegend":false,"name":")" << panel.panelTitle << "\"";
+			plotlySs
+			    << R"({"x":[)" << eventWidthsSs.str() << R"(],"y":[)"
+			    << eventCountsSs.str() << R"(],"customdata":[)" << eventClocksSs.str()
+			    << R"(],"text":[)" << eventCountsSs.str()
+			    << R"(],"textposition":"outside","cliponaxis":false,"textangle":)"
+			    << (panel.durationCounts.size() > MAXIMUM_BARS_FOR_LEVEL_TEXT ? -90 : 0)
+			    << R"(,"hovertemplate":"%{x} (%{customdata} clocks)<br>%{y} events<extra></extra>",)"
+			    << R"("type":"bar","showlegend":false,"name":")" << panel.panelTitle
+			    << "\"";
 			if(!panel.axisSuffix.empty())
-				plotlySs << R"(,"xaxis":"x)" << panel.axisSuffix
-				         << R"(","yaxis":"y)" << panel.axisSuffix << "\"";
+				plotlySs << R"(,"xaxis":"x)" << panel.axisSuffix << R"(","yaxis":"y)"
+				         << panel.axisSuffix << "\"";
 			plotlySs << "}";
 
 			addPanelTitle(
 			    panel.rowIndex, panel.columnIndex, panel.columnsCount, panel.panelTitle);
 			const auto panelPosition = panelAxesPosition(
 			    panel.rowIndex, panel.columnIndex, panel.columnsCount, panel.axisSuffix);
-			layoutAxesSs << R"("xaxis)" << panel.axisSuffix << R"(":{)" << panelPosition.first
-			             << R"("type":"category","tickangle":-90},"yaxis)" << panel.axisSuffix
-			             << R"(":{)"
-			             << panelPosition.second
+			layoutAxesSs << R"("xaxis)" << panel.axisSuffix << R"(":{)"
+			             << panelPosition.first
+			             << R"("type":"category","tickangle":-90},"yaxis)"
+			             << panel.axisSuffix << R"(":{)" << panelPosition.second
 			             << R"("type":"log","range":[)" << countAxisMinimum << ","
 			             << countAxisMaximum << R"(],"title":{"text":"Events"}},)";
 		}
@@ -4525,7 +4551,8 @@ std::string CFOFrontEndInterface::getDetachedBufferTestEventWidthPlot(
 
 			// one bar per distinct duration, unless there are too many distinct durations,
 			//	then group the durations into equal width bins from shortest to longest
-			std::vector<std::pair<double /* duration in clocks */, uint64_t /* periods count */>>
+			std::vector<
+			    std::pair<double /* duration in clocks */, uint64_t /* periods count */>>
 			    spillPeriodBars;
 			if(spillPeriodDurationCounts.size() <= MAXIMUM_SPILL_PERIOD_BARS)
 			{
@@ -4577,12 +4604,13 @@ std::string CFOFrontEndInterface::getDetachedBufferTestEventWidthPlot(
 			         << (spillPeriodBars.size() > MAXIMUM_BARS_FOR_LEVEL_TEXT ? -90 : 0)
 			         << R"(,"hovertemplate":"%{x}<br>%{y} periods<extra></extra>",)"
 			         << R"("type":"bar","showlegend":false,"name":")"
-			         << spillPeriodPanelTitle << R"(","xaxis":"x)" << spillPeriodAxisSuffix
-			         << R"(","yaxis":"y)" << spillPeriodAxisSuffix << "\"}";
+			         << spillPeriodPanelTitle << R"(","xaxis":"x)"
+			         << spillPeriodAxisSuffix << R"(","yaxis":"y)"
+			         << spillPeriodAxisSuffix << "\"}";
 
 			addPanelTitle(2, spillPeriodPanelIndex, 2, spillPeriodPanelTitle);
-			const auto spillPeriodPanelPosition = panelAxesPosition(
-			    2, spillPeriodPanelIndex, 2, spillPeriodAxisSuffix);
+			const auto spillPeriodPanelPosition =
+			    panelAxesPosition(2, spillPeriodPanelIndex, 2, spillPeriodAxisSuffix);
 			layoutAxesSs << R"("xaxis)" << spillPeriodAxisSuffix << R"(":{)"
 			             << spillPeriodPanelPosition.first
 			             << R"("type":"category","tickangle":-90},"yaxis)"
@@ -4594,11 +4622,12 @@ std::string CFOFrontEndInterface::getDetachedBufferTestEventWidthPlot(
 		}
 	}
 
-	plotlySs << R"(],"layout":{)"
-	         << R"("title":{"text":"CFO Event Widths and Spill Period Durations Seen by Buffer Test"},)"
-	         << layoutAxesSs.str() << R"("annotations":[)" << panelTitlesSs.str()
-	         << R"(],"bargap":0.3,"autosize":true,)"
-	         << R"("margin":{"t":80,"b":100}}})";
+	plotlySs
+	    << R"(],"layout":{)"
+	    << R"("title":{"text":"CFO Event Widths and Spill Period Durations Seen by Buffer Test"},)"
+	    << layoutAxesSs.str() << R"("annotations":[)" << panelTitlesSs.str()
+	    << R"(],"bargap":0.3,"autosize":true,)"
+	    << R"("margin":{"t":80,"b":100}}})";
 
 	return plotlySs.str();
 }  //end getDetachedBufferTestEventWidthPlot()
@@ -4660,36 +4689,36 @@ void CFOFrontEndInterface::handleDetachedSubevent(
 	if(subevent->GetEventMode().isOnSpillFlagSet())
 	{
 		++(threadStruct->onspillEventsCount_);
-		++(threadStruct->onspillEventDurationCounts_[
-		    subevent->GetEventRecord().event_duration]);
+		++(threadStruct
+		       ->onspillEventDurationCounts_[subevent->GetEventRecord().event_duration]);
 	}
 	else
 	{
 		++(threadStruct->offspillEventsCount_);
-		++(threadStruct->offspillEventDurationCounts_[
-		    subevent->GetEventRecord().event_duration]);
+		++(threadStruct
+		       ->offspillEventDurationCounts_[subevent->GetEventRecord().event_duration]);
 	}
 
 	{
-		const bool    currentEventIsOnSpill = subevent->GetEventMode().isOnSpillFlagSet();
-		const uint16_t currentEventDuration  = subevent->GetEventRecord().event_duration;
+		const bool currentEventIsOnSpill    = subevent->GetEventMode().isOnSpillFlagSet();
+		const uint16_t currentEventDuration = subevent->GetEventRecord().event_duration;
 
 		if(threadStruct->previousEventIsValid_ &&
 		   currentEventIsOnSpill != threadStruct->previousEventWasOnSpill_)
 		{
 			if(currentEventIsOnSpill)
-				++(threadStruct->lastOffspillBeforeOnspillDurationCounts_[
-				    threadStruct->previousEventDuration_]);
+				++(threadStruct->lastOffspillBeforeOnspillDurationCounts_
+				       [threadStruct->previousEventDuration_]);
 			else
 			{
-				++(threadStruct->lastOnspillBeforeOffspillDurationCounts_[
-				    threadStruct->previousEventDuration_]);
+				++(threadStruct->lastOnspillBeforeOffspillDurationCounts_
+				       [threadStruct->previousEventDuration_]);
 
 				// the event before the last On-Spill event, if it was also On-Spill
 				if(threadStruct->eventBeforePreviousIsValid_ &&
 				   threadStruct->eventBeforePreviousWasOnSpill_)
-					++(threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_[
-					    threadStruct->eventBeforePreviousDuration_]);
+					++(threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_
+					       [threadStruct->eventBeforePreviousDuration_]);
 			}
 
 			// the spill period that just ended is complete, so add its duration to the histogram
@@ -4697,11 +4726,11 @@ void CFOFrontEndInterface::handleDetachedSubevent(
 			if(threadStruct->currentSpillPeriodStartWasSeen_)
 			{
 				if(threadStruct->previousEventWasOnSpill_)
-					++(threadStruct->onspillPeriodDurationCounts_[
-					    threadStruct->currentSpillPeriodDurationClocks_]);
+					++(threadStruct->onspillPeriodDurationCounts_
+					       [threadStruct->currentSpillPeriodDurationClocks_]);
 				else
-					++(threadStruct->offspillPeriodDurationCounts_[
-					    threadStruct->currentSpillPeriodDurationClocks_]);
+					++(threadStruct->offspillPeriodDurationCounts_
+					       [threadStruct->currentSpillPeriodDurationClocks_]);
 			}
 			threadStruct->currentSpillPeriodStartWasSeen_   = true;
 			threadStruct->currentSpillPeriodDurationClocks_ = 0;
@@ -4710,9 +4739,10 @@ void CFOFrontEndInterface::handleDetachedSubevent(
 		// add this event to the duration of the current spill period
 		threadStruct->currentSpillPeriodDurationClocks_ += currentEventDuration;
 
-		threadStruct->eventBeforePreviousIsValid_    = threadStruct->previousEventIsValid_;
-		threadStruct->eventBeforePreviousWasOnSpill_ = threadStruct->previousEventWasOnSpill_;
-		threadStruct->eventBeforePreviousDuration_   = threadStruct->previousEventDuration_;
+		threadStruct->eventBeforePreviousIsValid_ = threadStruct->previousEventIsValid_;
+		threadStruct->eventBeforePreviousWasOnSpill_ =
+		    threadStruct->previousEventWasOnSpill_;
+		threadStruct->eventBeforePreviousDuration_ = threadStruct->previousEventDuration_;
 
 		threadStruct->previousEventIsValid_    = true;
 		threadStruct->previousEventWasOnSpill_ = currentEventIsOnSpill;
@@ -4762,7 +4792,7 @@ try
 	{
 		std::string filename = "/macroOutput_" + std::to_string(time(0)) + "_" +
 		                       std::to_string(clock()) + ".bin";
-		filename = std::string(__ENV__("OTSDAQ_DATA")) + "/" + filename;
+		filename             = std::string(__ENV__("OTSDAQ_DATA")) + "/" + filename;
 		__COUTV__(filename);
 		threadStruct->fp_ = fopen(filename.c_str(), "wb");
 		if(!threadStruct->fp_)
@@ -4793,15 +4823,15 @@ try
 		threadStruct->mismatchedEventTagsCount_ = 0;
 		threadStruct->mismatchedEventTagJumps_.clear();
 		threadStruct->offspillEventsCount_ = 0;
-		threadStruct->onspillEventsCount_ = 0;
-		threadStruct->nullEventsCount_ = 0;
+		threadStruct->onspillEventsCount_  = 0;
+		threadStruct->nullEventsCount_     = 0;
 		threadStruct->offspillEventDurationCounts_.clear();
 		threadStruct->onspillEventDurationCounts_.clear();
-		threadStruct->previousEventIsValid_ = false;
+		threadStruct->previousEventIsValid_       = false;
 		threadStruct->eventBeforePreviousIsValid_ = false;
 		threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_.clear();
 		threadStruct->currentSpillPeriodDurationClocks_ = 0;
-		threadStruct->currentSpillPeriodStartWasSeen_ = false;
+		threadStruct->currentSpillPeriodStartWasSeen_   = false;
 		threadStruct->offspillPeriodDurationCounts_.clear();
 		threadStruct->onspillPeriodDurationCounts_.clear();
 		threadStruct->lastOffspillBeforeOnspillDurationCounts_.clear();
@@ -4817,13 +4847,14 @@ try
 	// The Metric Manager caps the points it keeps per metric between reports, so
 	// send one count delta per second instead of one point per event.
 	uint64_t lastOnSpill = 0, lastOffSpill = 0, lastNull = 0;
-	auto     lastMetricTime   = std::chrono::steady_clock::now();
-	auto     sendEventsMetric = [](const std::string& name, uint64_t count, uint64_t& lastSentCount) {
-		//counters may have been reset since the last send
-		uint64_t delta = count >= lastSentCount ? count - lastSentCount : count;
-		lastSentCount  = count;
-		metricMan->sendMetric(name, delta, "events", 3, artdaq::MetricMode::Rate);
-	};
+	auto     lastMetricTime = std::chrono::steady_clock::now();
+	auto     sendEventsMetric =
+	    [](const std::string& name, uint64_t count, uint64_t& lastSentCount) {
+		    //counters may have been reset since the last send
+		    uint64_t delta = count >= lastSentCount ? count - lastSentCount : count;
+		    lastSentCount  = count;
+		    metricMan->sendMetric(name, delta, "events", 3, artdaq::MetricMode::Rate);
+	    };
 
 	//------------------------
 	while(!threadStruct->exitThread_)
@@ -4883,17 +4914,18 @@ try
 						threadStruct->mismatchedEventTagsCount_ = 0;
 						threadStruct->mismatchedEventTagJumps_.clear();
 						threadStruct->offspillEventsCount_ = 0;
-						threadStruct->onspillEventsCount_ = 0;
-						threadStruct->nullEventsCount_ = 0;
+						threadStruct->onspillEventsCount_  = 0;
+						threadStruct->nullEventsCount_     = 0;
 						threadStruct->offspillEventDurationCounts_.clear();
 						threadStruct->onspillEventDurationCounts_.clear();
-						threadStruct->previousEventIsValid_ = false;
-		threadStruct->eventBeforePreviousIsValid_ = false;
-		threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_.clear();
-		threadStruct->currentSpillPeriodDurationClocks_ = 0;
-		threadStruct->currentSpillPeriodStartWasSeen_ = false;
-		threadStruct->offspillPeriodDurationCounts_.clear();
-		threadStruct->onspillPeriodDurationCounts_.clear();
+						threadStruct->previousEventIsValid_       = false;
+						threadStruct->eventBeforePreviousIsValid_ = false;
+						threadStruct->secondToLastOnspillBeforeOffspillDurationCounts_
+						    .clear();
+						threadStruct->currentSpillPeriodDurationClocks_ = 0;
+						threadStruct->currentSpillPeriodStartWasSeen_   = false;
+						threadStruct->offspillPeriodDurationCounts_.clear();
+						threadStruct->onspillPeriodDurationCounts_.clear();
 						threadStruct->lastOffspillBeforeOnspillDurationCounts_.clear();
 						threadStruct->lastOnspillBeforeOffspillDurationCounts_.clear();
 						threadStruct->totalSubeventBytesTransferred_ = 0;
@@ -4968,9 +5000,13 @@ try
 			{
 				const uint64_t nullCount = threadStruct->nullEventsCount_;
 				const uint64_t offCount  = threadStruct->offspillEventsCount_;
-				sendEventsMetric("CFO On-Spill Events", threadStruct->onspillEventsCount_, lastOnSpill);
+				sendEventsMetric("CFO On-Spill Events",
+				                 threadStruct->onspillEventsCount_,
+				                 lastOnSpill);
 				// same meaning as the CFODataReceiver metric: Off-Spill without null events
-				sendEventsMetric("CFO Off-Spill Events", offCount >= nullCount ? offCount - nullCount : 0, lastOffSpill);
+				sendEventsMetric("CFO Off-Spill Events",
+				                 offCount >= nullCount ? offCount - nullCount : 0,
+				                 lastOffSpill);
 				sendEventsMetric("CFO Null Events", nullCount, lastNull);
 			}
 		}
@@ -5108,7 +5144,7 @@ void CFOFrontEndInterface::loopbackTest(std::string runNumber, int step)
 	        ->getNode("/Mu2eGlobalsTable/SyncDemoConfig/NumberOfLoopbacks")
 	        .getValue<unsigned int>();
 	const unsigned int DTCsPerChain = 8;  //getConfigurationManager()
-	    //->getNode("/Mu2eGlobalsTable/SyncDemoConfig/DTCsPerChain").getValue<unsigned int>();
+	//->getNode("/Mu2eGlobalsTable/SyncDemoConfig/DTCsPerChain").getValue<unsigned int>();
 
 	const int    alignment_marker = 10;  // TODO: check with the firmware
 	unsigned int n_steps          = DTCsPerChain * ROCsPerDTC;
@@ -5417,7 +5453,7 @@ void CFOFrontEndInterface::SharedRunPlanStatus(__ARGS__)
 		}
 
 		expectedAddress = mismatch.first + 1;
-	}                 //end run plan readback loop
+	}  //end run plan readback loop
 	result << __E__;  //closing new line
 
 	__SET_ARG_OUT__("Result", result.str());
@@ -6208,13 +6244,13 @@ void CFOFrontEndInterface::SharedRunPlanSubsystemSingleShotJoin(__ARGS__)
 		uint64_t initialRunPlanTag = thisCFO_->ReadRunPlanCurrentTag();
 
 		// Use expectedEventCountDelta so timeout covers worst-case tag advance
-		double chunkDurationUs = static_cast<double>(expectedEventCountDelta) *
-		                         eventDurationInClocks *
-		                         CFOandDTCCoreVInterface::FPGAClock_ / 1000.0;
-		uint64_t pollIntervalUs = chunkDurationUs < 20000.0
-		                              ? 1000
-		                              : (chunkDurationUs < 200000.0 ? 5000 : 50000);
-		uint64_t maxWaitUs      = static_cast<uint64_t>(chunkDurationUs * 1.2) + 5000000;
+		double   chunkDurationUs = static_cast<double>(expectedEventCountDelta) *
+		                           eventDurationInClocks *
+		                           CFOandDTCCoreVInterface::FPGAClock_ / 1000.0;
+		uint64_t pollIntervalUs  = chunkDurationUs < 20000.0
+		                               ? 1000
+		                               : (chunkDurationUs < 200000.0 ? 5000 : 50000);
+		uint64_t maxWaitUs       = static_cast<uint64_t>(chunkDurationUs * 1.2) + 5000000;
 
 		std::string unclearedDetails;
 		bool        singleShotCleared = false;
@@ -7521,39 +7557,49 @@ void CFOFrontEndInterface::ClockMarkerSpacingReadOrSet(__ARGS__)
 	{
 		if(clockMarkerSpacingBefore == 0)
 		{
-			__FE_SS__ << "CFO 0x915C reads 0: this CFO firmware has no clock marker spacing "
-			             "register. Nothing written."
-			          << __E__;
+			__FE_SS__
+			    << "CFO 0x915C reads 0: this CFO firmware has no clock marker spacing "
+			       "register. Nothing written."
+			    << __E__;
 			__FE_SS_THROW__;
 		}
 		thisCFO_->SetClockMarkerSpacing(static_cast<uint32_t>(clockMarkerSpacingInput));
 		const uint32_t clockMarkerSpacingReadBack = thisCFO_->ReadClockMarkerSpacing();
 		responseSs << "Wrote CFO 0x915C = " << clockMarkerSpacingInput << " (was "
-		           << clockMarkerSpacingBefore << ", read back " << clockMarkerSpacingReadBack << ")"
-		           << (clockMarkerSpacingReadBack != static_cast<uint32_t>(clockMarkerSpacingInput)
+		           << clockMarkerSpacingBefore << ", read back "
+		           << clockMarkerSpacingReadBack << ")"
+		           << (clockMarkerSpacingReadBack !=
+		                       static_cast<uint32_t>(clockMarkerSpacingInput)
 		                   ? "  (READ BACK DIFFERS)"
 		                   : "")
 		           << "\n";
 	}
 
-	const uint32_t clockMarkerSpacing = thisCFO_->ReadClockMarkerSpacing();
-	const bool     clockMarkersEnabled   = thisCFO_->ReadEmbeddedClockMarkerEnable();
-	const uint32_t onSpillHeartbeatCount  = thisCFO_->ReadTransmitOnSpillHeartbeatPacketCount();
-	const uint32_t offSpillHeartbeatCount = thisCFO_->ReadTransmitOffSpillHeartbeatPacketCount();
-	responseSs << "CFO 0x915C clock marker spacing = " << clockMarkerSpacing << " ticks ("
-	           << clockMarkerSpacing * 25 << " ns)"
-	           << (clockMarkerSpacing == 0 ? "  (0 = this firmware has no such register)" : "")
-	           << "\n"
-	           << "CFO 0x9100 bit 1 clock markers enabled = " << (clockMarkersEnabled ? 1 : 0) << "\n"
-	           << "CFO 0x9244 Heartbeat Packets sent on spill = " << onSpillHeartbeatCount << "\n"
-	           << "CFO 0x9248 Heartbeat Packets sent off spill = " << offSpillHeartbeatCount << "\n"
-	           // low 16 bits count; 100001 shows as 34465 (0x86A1).  Read after the last event and before any CFO Halt or reset.
-	           << "CFO 0x9260 Event Window Markers issued (low 16 bits) = "
-	           << (thisCFO_->ReadTransmitEventWindowMarkerCount() & 0xFFFF) << "\n"
-	           << "CFO 0x9240 Heartbeat Packets issued (low 16 bits) = "
-	           << (thisCFO_->ReadTransmitHeartbeatPacketCount() & 0xFFFF) << "\n";
+	const uint32_t clockMarkerSpacing  = thisCFO_->ReadClockMarkerSpacing();
+	const bool     clockMarkersEnabled = thisCFO_->ReadEmbeddedClockMarkerEnable();
+	const uint32_t onSpillHeartbeatCount =
+	    thisCFO_->ReadTransmitOnSpillHeartbeatPacketCount();
+	const uint32_t offSpillHeartbeatCount =
+	    thisCFO_->ReadTransmitOffSpillHeartbeatPacketCount();
+	responseSs
+	    << "CFO 0x915C clock marker spacing = " << clockMarkerSpacing << " ticks ("
+	    << clockMarkerSpacing * 25 << " ns)"
+	    << (clockMarkerSpacing == 0 ? "  (0 = this firmware has no such register)" : "")
+	    << "\n"
+	    << "CFO 0x9100 bit 1 clock markers enabled = " << (clockMarkersEnabled ? 1 : 0)
+	    << "\n"
+	    << "CFO 0x9244 Heartbeat Packets sent on spill = " << onSpillHeartbeatCount
+	    << "\n"
+	    << "CFO 0x9248 Heartbeat Packets sent off spill = " << offSpillHeartbeatCount
+	    << "\n"
+	    // low 16 bits count; 100001 shows as 34465 (0x86A1).  Read after the last event and before any CFO Halt or reset.
+	    << "CFO 0x9260 Event Window Markers issued (low 16 bits) = "
+	    << (thisCFO_->ReadTransmitEventWindowMarkerCount() & 0xFFFF) << "\n"
+	    << "CFO 0x9240 Heartbeat Packets issued (low 16 bits) = "
+	    << (thisCFO_->ReadTransmitHeartbeatPacketCount() & 0xFFFF) << "\n";
 	__SET_ARG_OUT__("Clock Marker Spacing", std::to_string(clockMarkerSpacing));
-	__SET_ARG_OUT__("Clock Markers Enabled", std::string(clockMarkersEnabled ? "1" : "0"));
+	__SET_ARG_OUT__("Clock Markers Enabled",
+	                std::string(clockMarkersEnabled ? "1" : "0"));
 	__SET_ARG_OUT__("On Spill Heartbeat Count", std::to_string(onSpillHeartbeatCount));
 	__SET_ARG_OUT__("Off Spill Heartbeat Count", std::to_string(offSpillHeartbeatCount));
 	__FE_COUT__ << responseSs.str() << __E__;
@@ -7569,7 +7615,8 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 	    "Set All Marker Delays to 0 Instead (Default := false)", bool, false);
 	// 0 = take the length from the clock markers per send window that the DTCs report
 	double windowClocks = __GET_ARG_IN__(
-	    "Send Window Length in clocks (Default := clock markers per send window from the DTCs' "
+	    "Send Window Length in clocks (Default := clock markers per send window from the "
+	    "DTCs' "
 	    "0x9178[23:22] x CFO 0x915C ticks x 25 / 6.206)",
 	    double,
 	    0.0);
@@ -7594,17 +7641,17 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 		int                  evbAddress        = 0;
 		int                  markerDelayBefore = 0;
 		std::vector<int32_t> offsetRow;
-		bool                 offsetKnown         = false;
-		double               measuredOffset      = 0;  // against the reference DTC, with the present delays
-		double               offsetWithoutDelay  = 0;
-		int                  markerDelayNew      = 0;
-		bool                 markerDelayCapped   = false;
-		int                  markerDelayReadBack = -1;
+		bool                 offsetKnown = false;
+		double measuredOffset = 0;  // against the reference DTC, with the present delays
+		double offsetWithoutDelay  = 0;
+		int    markerDelayNew      = 0;
+		bool   markerDelayCapped   = false;
+		int    markerDelayReadBack = -1;
 	};
 
 	// runs the DTC macro on one DTC; a negative value only reads
-	auto runDTCMacro = [&](const std::string&                             dtcUID,
-	                       int                                            markerDelayToWrite,
+	auto runDTCMacro = [&](const std::string& dtcUID,
+	                       int                markerDelayToWrite,
 	                       std::vector<FEVInterface::frontEndMacroArg_t>& dtcArgsOut) {
 		std::vector<FEVInterface::frontEndMacroArg_t> dtcArgsIn;
 		dtcArgsIn.emplace_back(dtcMacroInputName,
@@ -7623,7 +7670,7 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 		}
 	};
 	auto numberOfArgument = [](std::vector<FEVInterface::frontEndMacroArg_t>& dtcArgsOut,
-	                           const std::string&                             argumentName) {
+	                           const std::string& argumentName) {
 		return std::stoi(FEVInterface::getFEMacroArgument(dtcArgsOut, argumentName));
 	};
 	auto fold = [&](double value) {
@@ -7656,9 +7703,10 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 			continue;
 		}
 		ClusterDTC clusterDTC;
-		clusterDTC.uid               = dtcUID;
-		clusterDTC.evbAddress        = numberOfArgument(dtcArgsOut, "EVB Address");
-		clusterDTC.markerDelayBefore = numberOfArgument(dtcArgsOut, "Marker Delay Offset");
+		clusterDTC.uid        = dtcUID;
+		clusterDTC.evbAddress = numberOfArgument(dtcArgsOut, "EVB Address");
+		clusterDTC.markerDelayBefore =
+		    numberOfArgument(dtcArgsOut, "Marker Delay Offset");
 		std::istringstream offsetRowStream(
 		    FEVInterface::getFEMacroArgument(dtcArgsOut, "Offset Row"));
 		int32_t offsetRowValue;
@@ -7678,7 +7726,8 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 			          << " and node count " << nodeCountOfDTC
 			          << ", other DTCs have start node " << evbStartNode
 			          << " and node count " << evbNodeCount
-			          << ". Run EVB Init on all DTCs first. Nothing was written." << __E__;
+			          << ". Run EVB Init on all DTCs first. Nothing was written."
+			          << __E__;
 			__FE_SS_THROW__;
 		}
 		const int markersPerSendWindowOfDTC =
@@ -7687,11 +7736,12 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 			markersPerSendWindow = markersPerSendWindowOfDTC;
 		else if(markersPerSendWindowOfDTC != markersPerSendWindow)
 		{
-			__FE_SS__ << "DTC " << dtcUID << " has " << markersPerSendWindowOfDTC
-			          << " clock markers per send window (0x9178[23:22]), other DTCs have "
-			          << markersPerSendWindow
-			          << ". Write the same 0x9178 on all DTCs first. Nothing was written."
-			          << __E__;
+			__FE_SS__
+			    << "DTC " << dtcUID << " has " << markersPerSendWindowOfDTC
+			    << " clock markers per send window (0x9178[23:22]), other DTCs have "
+			    << markersPerSendWindow
+			    << ". Write the same 0x9178 on all DTCs first. Nothing was written."
+			    << __E__;
 			__FE_SS_THROW__;
 		}
 		clusterDTCs.push_back(clusterDTC);
@@ -7702,9 +7752,8 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 		          return first.evbAddress < second.evbAddress;
 	          });
 
-	responseSs << "DTCs in event building: " << clusterDTCs.size()
-	           << " (start node " << evbStartNode << ", node count " << evbNodeCount
-	           << ")\n";
+	responseSs << "DTCs in event building: " << clusterDTCs.size() << " (start node "
+	           << evbStartNode << ", node count " << evbNodeCount << ")\n";
 	if(!clusterDTCs.empty() && windowClocksFromDTCs)
 	{
 		// window = clock markers per send window x clock marker spacing; the spacing is CFO 0x915C in
@@ -7725,7 +7774,8 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 		}
 	}
 	responseSs << "Clock markers per send window: " << markersPerSendWindow
-	           << ", CFO clock marker spacing (0x915C): " << thisCFO_->ReadClockMarkerSpacing()
+	           << ", CFO clock marker spacing (0x915C): "
+	           << thisCFO_->ReadClockMarkerSpacing()
 	           << " ticks, send window length used: " << windowClocks << " clocks"
 	           << (windowClocksFromDTCs ? "" : " (given as input)") << "\n";
 	responseSs << "DTCs left alone (EVB link off): " << leftOutDTCs.size();
@@ -7801,10 +7851,12 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 
 	// travel time of a pair, before the half window decision; false when a row is not filled
 	auto pairTravelTime = [&](size_t firstIndex, size_t secondIndex, double& travelTime) {
-		const int32_t rowAtSecond = clusterDTCs[secondIndex].offsetRow
-		                                [clusterDTCs[firstIndex].evbAddress - evbStartNode];
-		const int32_t rowAtFirst = clusterDTCs[firstIndex].offsetRow
-		                               [clusterDTCs[secondIndex].evbAddress - evbStartNode];
+		const int32_t rowAtSecond =
+		    clusterDTCs[secondIndex]
+		        .offsetRow[clusterDTCs[firstIndex].evbAddress - evbStartNode];
+		const int32_t rowAtFirst =
+		    clusterDTCs[firstIndex]
+		        .offsetRow[clusterDTCs[secondIndex].evbAddress - evbStartNode];
 		if(rowAtSecond == 0 || rowAtFirst == 0)
 			return false;
 		travelTime = std::fmod(std::fmod(static_cast<double>(rowAtSecond) + rowAtFirst,
@@ -7822,16 +7874,16 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 		double travelTime;
 		if(!pairTravelTime(firstIndex, secondIndex, travelTime))
 			return false;
-		offset = fold(clusterDTCs[secondIndex].offsetRow
-		                  [clusterDTCs[firstIndex].evbAddress - evbStartNode] -
+		offset = fold(clusterDTCs[secondIndex]
+		                  .offsetRow[clusterDTCs[firstIndex].evbAddress - evbStartNode] -
 		              (travelTime + travelTimeAddition));
 		return true;
 	};
 
 	//==================== loop of three check
-	const size_t dtcCount       = clusterDTCs.size();
-	const size_t loopStride     = dtcCount / 3;
-	size_t       loopSumCount   = 0, nearZeroCount = 0, nearHalfWindowCount = 0;
+	const size_t dtcCount     = clusterDTCs.size();
+	const size_t loopStride   = dtcCount / 3;
+	size_t       loopSumCount = 0, nearZeroCount = 0, nearHalfWindowCount = 0;
 	responseSs << "Loop of three check (sum of the three offsets, folded):\n";
 	for(size_t i = 0; i < dtcCount; i += 3)
 	{
@@ -7882,10 +7934,10 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 				travelTimes.push_back(travelTime + travelTimeAddition);
 		}
 
-	const size_t referenceIndex               = 0;
-	clusterDTCs[referenceIndex].offsetKnown   = true;
+	const size_t referenceIndex                = 0;
+	clusterDTCs[referenceIndex].offsetKnown    = true;
 	clusterDTCs[referenceIndex].measuredOffset = 0;
-	bool allOffsetsKnown                      = true;
+	bool allOffsetsKnown                       = true;
 	for(size_t i = 0; i < dtcCount; ++i)
 	{
 		if(i == referenceIndex)
@@ -7924,8 +7976,7 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 		    clusterDTC.measuredOffset - clusterDTC.markerDelayBefore *
 		                                    nanosecondsPerDelayStep /
 		                                    nanosecondsPerOffsetClock;
-		if(!largestOffsetSet ||
-		   clusterDTC.offsetWithoutDelay > largestOffsetWithoutDelay)
+		if(!largestOffsetSet || clusterDTC.offsetWithoutDelay > largestOffsetWithoutDelay)
 			largestOffsetWithoutDelay = clusterDTC.offsetWithoutDelay;
 		largestOffsetSet = true;
 	}
@@ -7934,9 +7985,9 @@ void CFOFrontEndInterface::EVBMarkerDelayCalibrate(__ARGS__)
 	{
 		if(!clusterDTC.offsetKnown)
 			continue;
-		const long markerDelayWanted = std::lround(
-		    (largestOffsetWithoutDelay - clusterDTC.offsetWithoutDelay) *
-		    nanosecondsPerOffsetClock / nanosecondsPerDelayStep);
+		const long markerDelayWanted =
+		    std::lround((largestOffsetWithoutDelay - clusterDTC.offsetWithoutDelay) *
+		                nanosecondsPerOffsetClock / nanosecondsPerDelayStep);
 		clusterDTC.markerDelayCapped = markerDelayWanted > largestMarkerDelay;
 		clusterDTC.markerDelayNew    = clusterDTC.markerDelayCapped
 		                                   ? largestMarkerDelay
