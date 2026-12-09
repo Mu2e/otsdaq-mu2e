@@ -256,10 +256,10 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 		// send window offset row (stats type 0x6 via 0x9160) read every 5 s while data flows:
 		// (seconds since the first data, one value per DTC of the cluster); cleared when the
 		// next run's data starts, only the most recent evbOffsetRowSnapshotLimit_ are kept
-		static constexpr size_t                                  evbOffsetRowSnapshotLimit_ = 240;
-		std::mutex                                               evbOffsetRowLock_;
-		std::deque<std::pair<double, std::vector<int32_t>>>      evbOffsetRowSnapshots_;
-		std::chrono::time_point<std::chrono::steady_clock>       evbOffsetRowLastSnapshotTime_;
+		static constexpr size_t                             evbOffsetRowSnapshotLimit_ = 240;
+		std::mutex                                          evbOffsetRowLock_;
+		std::deque<std::pair<double, std::vector<int32_t>>> evbOffsetRowSnapshots_;
+		std::chrono::time_point<std::chrono::steady_clock>  evbOffsetRowLastSnapshotTime_;
 
 		uint64_t                                           totalSubeventBytesTransferred_;
 		std::chrono::time_point<std::chrono::steady_clock> transferStartTime_,

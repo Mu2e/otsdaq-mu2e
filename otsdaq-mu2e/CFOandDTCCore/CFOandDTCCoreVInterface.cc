@@ -1,9 +1,9 @@
 #include "otsdaq-mu2e/CFOandDTCCore/CFOandDTCCoreVInterface.h"
+#include "otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"
 #include "otsdaq/FECore/FEVInterfacesManager.h"
 #include "otsdaq/FECore/MakeInterface.h"
 #include "otsdaq/Macros/BinaryStringMacros.h"
 #include "otsdaq/Macros/InterfacePluginMacros.h"
-#include "otsdaq-artdaqinterface/TablePlugins/ARTDAQTableBase/ARTDAQTableBase.h"
 
 using namespace ots;
 
@@ -689,14 +689,10 @@ void CFOandDTCCoreVInterface::SelectJitterAttenuatorSource(__ARGS__)
 
 //========================================================================
 void CFOandDTCCoreVInterface::SoftReset(__ARGS__)
-{
-	getCFOandDTCRegisters()->SoftReset();
-}  //end SoftReset()
+{ getCFOandDTCRegisters()->SoftReset(); }  //end SoftReset()
 //========================================================================
 void CFOandDTCCoreVInterface::HardReset(__ARGS__)
-{
-	getCFOandDTCRegisters()->HardReset();
-}  //end HardReset()
+{ getCFOandDTCRegisters()->HardReset(); }  //end HardReset()
 
 //========================================================================
 void CFOandDTCCoreVInterface::GetDeviceIndex(__ARGS__)

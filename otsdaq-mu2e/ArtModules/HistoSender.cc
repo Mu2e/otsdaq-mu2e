@@ -12,9 +12,7 @@ constexpr UInt_t kHistoPacketMagic = 0x4f545331;  // 'OTS1'
 
 HistoSender::HistoSender(std::string serverHost, int serverPort)
     : sender_(serverHost, serverPort)
-{
-	sender_.connect();
-}
+{ sender_.connect(); }
 
 HistoSender::~HistoSender(void)
 {
