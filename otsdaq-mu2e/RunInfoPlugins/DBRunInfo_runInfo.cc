@@ -1194,7 +1194,7 @@ std::vector<std::vector<std::string>> DBRunInfo::getRunRecords(
 		{
 			std::string runTypePattern = "%" + runType + "%";
 			char*       escapedRunType = PQescapeLiteral(
-                runInfoDbConn_, runTypePattern.c_str(), runTypePattern.length());
+			    runInfoDbConn_, runTypePattern.c_str(), runTypePattern.length());
 			if(!escapedRunType)
 			{
 				__SS__ << "Failed to escape runType filter for getRunRecords()." << __E__;

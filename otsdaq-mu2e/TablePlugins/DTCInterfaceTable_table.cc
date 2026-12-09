@@ -176,7 +176,7 @@ unsigned int DTCInterfaceTable::slowControlsHandlerConfig(
 				         << numberOfROCSlowControlsChannels << __E__;
 
 			}  // end ROC record loop
-		}      // end main fe/DTC record loop
+		}  // end main fe/DTC record loop
 	}
 	return numberOfDTCs;
 }  // end slowControlsHandlerConfig()
@@ -288,13 +288,13 @@ std::string DTCInterfaceTable::getStructureAsJSON(const ConfigurationManager* cf
 					json << ", \"enabled\": \"" << (roc.second.status() ? "1" : "0")
 					     << "\"";
 					json << "}";  //close ROC structure
-				}                 //end ROC loop
-				json << "]}";     //end ROC array
-			}                     //end DTC loop
-			json << "]}";         //end DTC array
-		}                         //end primary application loop
-	}                             //end primary context loop
-	json << "]}";                 //end primary application structure
+				}  //end ROC loop
+				json << "]}";  //end ROC array
+			}  //end DTC loop
+			json << "]}";  //end DTC array
+		}  //end primary application loop
+	}  //end primary context loop
+	json << "]}";  //end primary application structure
 	__COUTV__(json.str());
 	return json.str();
 }  // end getStructureAsJSON()
