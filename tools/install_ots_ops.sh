@@ -163,6 +163,12 @@ for subsystem in "${SUBSYSTEMS[@]}"; do
     cp "otsdaq-mu2e-config/Data_${subsystem}/ServiceData/ActiveTableGroups.cfg" "$USER_DATA/ServiceData/ActiveTableGroups.cfg"
     ln -sf "../../otsdaq-mu2e-config/webPortTranslation.dat" "$USER_DATA/ServiceData/webPortTranslation.dat"
 
+    # Copy ArtdaqSystemVariables.dat (trigger menu name/tag, outputBaseDir, ...; optional)
+    ARTDAQ_VARS_SRC="otsdaq-mu2e-config/Data_${subsystem}/ServiceData/ArtdaqSystemVariables.dat"
+    if [ -f "$ARTDAQ_VARS_SRC" ]; then
+        cp "$ARTDAQ_VARS_SRC" "$USER_DATA/ServiceData/"
+    fi
+
     # Copy security.dat
     SECURITY_SRC="otsdaq-mu2e-config/Data_${subsystem}/ServiceData/OtsWizardData/security.dat"
     if [ -f "$SECURITY_SRC" ]; then
