@@ -106,7 +106,7 @@ class ROCCoreVInterface : public FEVInterface
 		__SS_THROW__;
 		return "";
 	}  // virtual, must define in inheriting children
-	void checkExpectedFirmwareVersion(void);  // called by the parent DTC once thisDTC_ is ready and the ROC link is up
+	void                checkExpectedFirmwareVersion(void);  // called by the parent DTC once thisDTC_ is ready and the ROC link is up
 	virtual std::string getFirmwareInventoryHeader(void)
 	{
 		return "";
