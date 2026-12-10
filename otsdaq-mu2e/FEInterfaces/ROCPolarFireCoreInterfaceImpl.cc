@@ -128,9 +128,7 @@ std::string ROCPolarFireCoreInterface::getFirmwareVersion()
 
 //==================================================================================================
 int ROCPolarFireCoreInterface::readInjectedPulseTimestamp()
-{
-	return this->readRegister(12);
-}
+{ return this->readRegister(12); }
 
 //==================================================================================================
 void ROCPolarFireCoreInterface::writeDelay(uint16_t delay)
@@ -380,7 +378,7 @@ void ROCPolarFireCoreInterface::collectSPIFlashBlockRead(std::vector<uint16_t>& 
 		while(true)
 		{
 			const bool done = isActionDone();
-			readCount       = readRegister(ROC_ADDRESS_ACTION_READ_SIZE) &
+			readCount = readRegister(ROC_ADDRESS_ACTION_READ_SIZE) &
 			            0x7ff;  //only low 11-bits are size (12 is empty, 14 is full)
 
 			if(done && readCount == expectedReadCount)
