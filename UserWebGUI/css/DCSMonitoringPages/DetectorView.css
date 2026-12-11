@@ -23,6 +23,7 @@ button 				{ font: inherit; color: inherit; cursor: pointer; }
 .invalid 			{ background-color: rgb(255, 0, 255); color: black; }
 .stale 				{ background-color: rgb(130, 130, 130); color: black; }
 .unknown 			{ background-color: rgb(70, 76, 88); color: rgb(170, 170, 170); }
+.switchedoff 		{ background-color: rgb(60, 100, 160); color: white; }
 
 /* selectors */
 #selectors 			{ padding: 10px 12px 2px 12px; }
