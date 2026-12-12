@@ -17,6 +17,11 @@
         //	init()
         //	makeTiles()
         //	navigateToPage(url)
+        //	loadArchiverStatus()
+        //	archiverStatusHandler(req, reqParam, errStr)
+        //	showArchiverStatus(status)
+        //	timeText(seconds)
+        //	ageText(seconds)
         //
         /////////////////////////////////////////////////////////////////////////////////////////
         /////////////////////////////////////////////////////////////////////////////////////////
@@ -24,6 +29,9 @@
         var PAGES_PATH = "/WebPath/UserWebPath/html/DCSMonitoringPages/";
         var GRAFANA_URL = "http://localhost:3000/d/";
         var GRAFANA_FOLDER_URL = "http://localhost:3000/dashboards/f/";
+        var ARCHIVER_PVS_URL = PAGES_PATH + "ArchiverPVs.html";
+        var ARCHIVE_ENGINE_URL = "http://localhost:4812/main"; //as in the menu of DCSMonitoring.html
+        var ARCHIVER_STATUS_PERIOD_MS = 30000; //the plugin repeats the check at most every minute
 
         //one tile per subsystem: without a url the subsystem has no page yet,
         //	the urls must be the same as in the menu of DCSMonitoring.html to have the menu entry selected
@@ -54,6 +62,13 @@
         function init() {
             Debug.log("init() was called");
             makeTiles();
+
+            document.getElementById("archiverHead").onclick = function () {
+                document.getElementById("archiver").classList.toggle("open");
+            };
+            document.getElementById("archiverPvsLink").onclick = navigateToPage.bind(null, ARCHIVER_PVS_URL);
+            document.getElementById("archiveEngineLink").href = ARCHIVE_ENGINE_URL;
+            loadArchiverStatus();
         } //end init()
 
         //=====================================================================================
@@ -104,10 +119,122 @@
                 window.location.href = url;
         } //end navigateToPage()
 
+        //=====================================================================================
+        //loadArchiverStatus ~~
+        //	asks the result of the check that the archiver works (archive engine writing and
+        //	reference pvs archived, done by the EPICS plugin), and again periodically
+        function loadArchiverStatus() {
+            DesktopContent.XMLHttpRequest("Request?RequestType=getArchiverStatus",
+                "",
+                archiverStatusHandler /*returnHandler*/,
+                0 /*reqParam*/,
+                0 /*progressHandler*/,
+                true /*callHandlerOnErr*/,
+                true /*doNotShowLoadingOverlay*/);
+        } //end loadArchiverStatus()
+
+        //=====================================================================================
+        //archiverStatusHandler ~~
+        //	the reply is { time, status, summary, engine: {...}, pvs: [{name, state, live, archived, text}], maxDelay }
+        function archiverStatusHandler(req, reqParam, errStr) {
+            window.setTimeout(loadArchiverStatus, ARCHIVER_STATUS_PERIOD_MS);
+
+            var status;
+            if (!errStr) {
+                try {
+                    errStr = DesktopContent.getXMLValue(req, "Error") || "";
+                    var json = DesktopContent.getXMLValue(req, "JSON");
+                    if (!errStr && json) status = JSON.parse(decodeURIComponent(json));
+                }
+                catch (e) {
+                    errStr = "Illegal archiver status from server: " + e;
+                }
+            }
+            if (!errStr && (!status || !status.status))
+                errStr = "the archiver check is not provided by the controls plugin";
+            if (errStr)
+                status = { status: "UNKNOWN", summary: "archiver status not available: " + errStr };
+
+            showArchiverStatus(status);
+        } //end archiverStatusHandler()
+
+        //=====================================================================================
+        //showArchiverStatus ~~
+        //	the status bar of the archiver, and its details (archive engine and reference pvs)
+        function showArchiverStatus(status) {
+            var archiverEl = document.getElementById("archiver");
+            archiverEl.className = archiverEl.classList.contains("open") ? "open" : "";
+            archiverEl.classList.add(status.status.toLowerCase());
+
+            document.getElementById("archiverState").textContent = status.status;
+            document.getElementById("archiverSummary").textContent = status.summary || "";
+            document.getElementById("archiverTime").textContent = status.time ? "checked " + timeText(status.time) : "";
+
+            var engineEl = document.getElementById("archiverEngine");
+            var engine = status.engine;
+            engineEl.textContent = !engine ? "" :
+                "Archive engine: state " + (engine.state || "?") +
+                ", write state " + (engine.writeState || "?") +
+                ", last write " + (engine.lastWritten || "?") +
+                (engine.secondsSinceWrite !== null ? " (" + ageText(engine.secondsSinceWrite) + " before the check)" : "") +
+                ", channels " + (engine.channels || "?") + " of which disconnected " + (engine.disconnected || "?") +
+                (engine.problem ? "  -  " + engine.problem : "");
+            engineEl.classList.toggle("problem", !!(engine && engine.problem));
+
+            var bodyEl = document.getElementById("archiverPvs");
+            bodyEl.textContent = "";
+            (status.pvs || []).forEach(function (pv) {
+                var rowEl = bodyEl.appendChild(document.createElement("tr"));
+                rowEl.className = pv.state.toLowerCase();
+                [pv.name, pv.state.replace(/_/g, " "),
+                    pv.live !== null ? timeText(pv.live) : "",
+                    pv.archived !== null ? timeText(pv.archived) : "",
+                    pv.text].forEach(function (text) {
+                        rowEl.appendChild(document.createElement("td")).textContent = text;
+                    });
+            });
+            document.getElementById("archiverPvTable").style.display = (status.pvs || []).length ? "" : "none";
+            document.getElementById("archiverNote").textContent = status.maxDelay ?
+                "A reference pv is NOT ARCHIVED when its live value changed more than " + Math.round(status.maxDelay / 60) +
+                " min after its last archived sample. The reference pvs are the supervisor property ArchiverCheckPVs (expert configuration)." : "";
+        } //end showArchiverStatus()
+
+        //=====================================================================================
+        //timeText ~~
+        //	Fermilab local time of seconds since epoch
+        function timeText(seconds) {
+            return new Date(seconds * 1000).toLocaleString("en-GB", { timeZone: "America/Chicago" });
+        } //end timeText()
+
+        //=====================================================================================
+        function ageText(seconds) {
+            return seconds < 120 ? seconds + " s" : Math.round(seconds / 60) + " min";
+        } //end ageText()
+
     </script>
 </head>
 
 <body onload='//init() called by DesktopContent.js'>
+
+    <div id="archiver" class="unknown">
+        <button id="archiverHead" title="Click for the details">
+            <span class="dot"></span>Archiver <span id="archiverState">...</span>
+            <span id="archiverSummary">checking the archiver...</span>
+            <span id="archiverTime"></span>
+        </button>
+        <div id="archiverDetails">
+            <div id="archiverEngine"></div>
+            <table id="archiverPvTable">
+                <thead><tr><th>Reference pv</th><th>State</th><th>Live value at</th><th>Last archived at</th><th></th></tr></thead>
+                <tbody id="archiverPvs"></tbody>
+            </table>
+            <div id="archiverNote"></div>
+            <div id="archiverLinks">
+                <button id="archiverPvsLink">Archiver PVs page</button>
+                <a id="archiveEngineLink" target="_blank">Archive engine status</a>
+            </div>
+        </div>
+    </div>
 
     <div id="summary">Select a subsystem</div>
     <div id="tiles"></div>
