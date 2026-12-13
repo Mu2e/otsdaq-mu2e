@@ -28,16 +28,29 @@
 
 			// The Tracker desktop icon intentionally shares this legacy URL.
 			// Route only that named desktop window to the dedicated Tracker page.
-			try {
-				if (DesktopContent.getDesktopWindowTitle().trim() === "Tracker") {
+			// Keep the query string: when opened through another gateway's desktop it
+			// carries remoteServerOrigin/remoteServerUrnLid, which the Tracker page needs.
+			function redirectIfTrackerWindow() {
+				try {
+					if (DesktopContent.getDesktopWindowTitle().trim() !== "Tracker") return false;
 					window.location.replace(
-						"/WebPath/UserWebPath/WebGUI_tracker/html/Tracker.html");
-					return;
+						"/WebPath/UserWebPath/WebGUI_tracker/html/Tracker.html" +
+						window.location.search);
+					return true;
+				}
+				catch (e) {
+					Debug.log("Unable to inspect desktop title; continuing Hardware Overview: " + e);
+					return false;
 				}
 			}
-			catch (e) {
-				Debug.log("Unable to inspect desktop title; continuing Hardware Overview: " + e);
-			}
+			if (redirectIfTrackerWindow()) return;
+			// Through another gateway's desktop (e.g. shift) the title only arrives in the
+			// desktop's first message, which can come after init(); keep checking for a while.
+			var titleChecks = 0;
+			var titleTimer = window.setInterval(function () {
+				if (redirectIfTrackerWindow() || ++titleChecks >= 40)
+					window.clearInterval(titleTimer);
+			}, 250);
 
 			DesktopContent.tooltip("Mu2e Hardware Overview",
 				"View configured FE interfaces, DTCs, and ROCs. " +
