@@ -2916,9 +2916,7 @@ void DTCFrontEndInterface::configureEventBuildingMode(int step)
 	const bool hasRealROCs = has_real_roc_flow_;
 	__FE_COUT__ << "DTC " << getInterfaceUID() << " classified as '"
 	            << (hasRealROCs ? "w/ real ROCs" : "w/o real ROCs") << "' ("
-	            << (has_real_roc_flow_ ? real_roc_flow_reason_
-	                                   : "all ROCs emulated or none")
-	            << ")" << __E__;
+	            << real_roc_flow_reason_ << ")" << __E__;
 	const int myClockPhase =
 	    hasRealROCs ? CFOandDTCCoreVInterface::CONFIG_PHASE_ESTABLISH_CLOCKS_B
 	                : CFOandDTCCoreVInterface::CONFIG_PHASE_ESTABLISH_CLOCKS_A;
@@ -7153,8 +7151,10 @@ void DTCFrontEndInterface::DTCInstantiate()
 		has_real_roc_flow_    = false;
 		real_roc_flow_reason_ = "";
 
-		// Check EnableROCConfigureStep first — when explicitly false, it overrides
-		// all other classification rules and forces the no-ROC path.
+		// EnableROCConfigureStep explicitly false forces the no-ROC path only when an
+		// active CFO is in this subsystem (the CFO subsystem's instance of a DTC does not
+		// own the ROC links). In a subsystem without an active CFO (detector subsystem)
+		// the override is not applied and the ROC rules below decide.
 		bool enableROCConfigureStep = true;  // default: allow other rules to decide
 		try
 		{
@@ -7166,11 +7166,16 @@ void DTCFrontEndInterface::DTCInstantiate()
 		{
 		}
 
-		if(!enableROCConfigureStep)
+		const bool activeCFOInSubsystem = subsystemHasCFO();
+		__FE_COUTV__(enableROCConfigureStep);
+		__FE_COUTV__(activeCFOInSubsystem);
+
+		if(!enableROCConfigureStep && activeCFOInSubsystem)
 		{
-			// Explicit opt-out — skip real-ROC classification entirely
-			has_real_roc_flow_    = false;
-			real_roc_flow_reason_ = "EnableROCConfigureStep=false";
+			// Explicit opt-out in the CFO subsystem — skip real-ROC classification entirely
+			has_real_roc_flow_ = false;
+			real_roc_flow_reason_ =
+			    "EnableROCConfigureStep=false and active CFO in this subsystem";
 		}
 		else
 		{
@@ -7219,17 +7224,22 @@ void DTCFrontEndInterface::DTCInstantiate()
 
 			if(!has_real_roc_flow_)
 			{
-				// EnableROCConfigureStep is true (checked above) — use it as final rule
-				has_real_roc_flow_    = true;
-				real_roc_flow_reason_ = "EnableROCConfigureStep is true";
+				if(enableROCConfigureStep)
+				{
+					// EnableROCConfigureStep is true — use it as final rule
+					has_real_roc_flow_    = true;
+					real_roc_flow_reason_ = "EnableROCConfigureStep is true";
+				}
+				else
+					real_roc_flow_reason_ =
+					    "EnableROCConfigureStep=false and all ROCs emulated or none";
 			}
 		}
 
 	}  // end create roc mask
 
-	__FE_COUT__ << "Real ROC flow: " << (has_real_roc_flow_ ? "YES" : "NO")
-	            << (has_real_roc_flow_ ? " (" + real_roc_flow_reason_ + ")" : "")
-	            << __E__;
+	__FE_COUT__ << "Real ROC flow: " << (has_real_roc_flow_ ? "YES" : "NO") << " ("
+	            << real_roc_flow_reason_ << ")" << __E__;
 
 	// DTC firmware design version must match ReadDesignDate()_ReadVivadoVersion() [ ignoring ReadDesignVersionNumber() for now ]
 	// for example the string might be "Jun/13/2023 16:00	raw-data: 0x23061316" + "_22.1"

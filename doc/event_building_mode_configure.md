@@ -142,18 +142,40 @@ Operating mode constants in `CFOandDTCCoreVInterface.h`:
 A DTC is classified as "with real ROCs" (`has_real_roc_flow_ = true`) based on the
 `EnableROCConfigureStep` configuration parameter and ROC mask checks:
 
-0. **Override**: If `EnableROCConfigureStep` is explicitly `false`, the DTC is forced to the
-   no-ROC path regardless of ROC masks or link tables. No further rules are checked.
+0. **Override (CFO subsystem only)**: If `EnableROCConfigureStep` is explicitly `false` **and**
+   an active CFO is in this DTC's subsystem (an enabled `CFOFrontEndInterface` in an enabled
+   context of the active configuration, `subsystemHasCFO()`), the DTC is forced to the no-ROC
+   path regardless of ROC masks or link tables. No further rules are checked.
+   If there is no active CFO in the subsystem, this override is not applied and rules 1–4 decide.
 1. At least one enabled, non-emulated ROC: `(roc_mask_ & ~roc_emulated_mask_) != 0`
 2. Any enabled ROC has `ROCTypeLinkTable` connected (not `NO_LINK`)
 3. Any enabled ROC has `LinkToSlowControlsChannelTable` connected (not `NO_LINK`)
 4. If none of rules 1–3 triggered but `EnableROCConfigureStep` is `true` (the default),
-   the DTC is classified as real-ROC to exercise the full configure flow.
+   the DTC is classified as real-ROC to exercise the full configure flow. If it is `false`
+   (and rule 0 did not apply), the DTC stays without real ROCs.
 
 Rules 1–4 allow exercising the "real ROC" configuration flow (Phases 1b, 3b, 3d, 4, 5) with
 emulated-only ROCs — useful for testing subsystem configure sequences without physical hardware.
-Rule 0 allows forcing a DTC with physical ROCs to skip ROC-specific phases (e.g. during
-commissioning when the ROC side is not yet ready).
+Rule 0 is for the CFO subsystem's instance of a DTC: the same physical DTC also has an instance
+in a detector subsystem that owns the ROC links and DCS, so the CFO subsystem's instance must
+leave them alone. A detector subsystem (no active CFO) with `EnableROCConfigureStep` = `false`
+is still classified by its ROCs: it owns its ROC links (configured-off links get disabled) and
+only the ROC DCS-based configure step is skipped.
+
+Example: the same `EnableROCConfigureStep` = `false` DTC records give "w/ real ROCs" in the
+Tracker subsystem (no active CFO, real ROCs enabled) and "w/o real ROCs" in the CFO subsystem.
+
+What counts as an "active CFO in the subsystem" (`subsystemHasCFO()`):
+
+- The check walks the active configuration top down: context → application → FE record. A
+  `CFOFrontEndInterface` record counts only if the context status, the application status and
+  the FE record status are all on. If a level is off, nothing below it is looked at (for
+  example CFO context off with the CFO FE record still on = no CFO).
+- The supervisor record between the application and the FE records has no status check.
+- "Subsystem" here means the loaded configuration: every enabled context of the active context
+  group is searched, so an enabled CFO anywhere in that group counts for every DTC in it.
+- Only the configuration is read. A CFO that is enabled in the configuration but not actually
+  running (board off, context not launched, emulated CFO) still counts as present.
 
 The classification reason is stored in `real_roc_flow_reason_` and included in error messages
 so operators can see why a DTC took a particular phase path.
