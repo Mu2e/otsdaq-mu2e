@@ -1,0 +1,531 @@
+<!DOCTYPE HTML>
+<html lang="en">
+<head>
+    <title>Archiver PVs</title>
+
+    <link href='/WebPath/css/fonts.css?family=Inconsolata:400' rel='stylesheet' type='text/css'>
+    <link href='/WebPath/css/fonts.css?family=Comfortaa:400' rel='stylesheet' type='text/css'>
+    <link rel="stylesheet" type="text/css" href="/WebPath/UserWebPath/css/DCSMonitoringPages/ArchiverPVs.css">
+
+    <script type="text/JavaScript" src="/WebPath/js/Globals.js"></script>
+    <script type="text/JavaScript" src="/WebPath/js/Debug.js"></script>
+    <script type="text/JavaScript" src="/WebPath/js/DesktopContent.js"></script>
+    <script type="text/JavaScript" src="/WebPath/UserWebPath/js/DCSChart.js"></script>
+
+    <script>
+
+        //functions:
+        //	init()
+        //	addCell(rowEl, text, className)
+        //	showProblem(problem)
+        //
+        //	channel list, from the archiver database:
+        //		loadChannels()
+        //		channelsHandler(req, reqParam, errStr)
+        //		groupOf(name)
+        //		makeGroups()
+        //		applyFilter(firstPage)
+        //
+        //	live values of the channels of the page:
+        //		poll()
+        //		pollHandler(req, serial, errStr)
+        //		drawTable()
+        //
+        //	chart of the selected channel, from the archiver database (chart of DCSChart.js):
+        //		makeRangeButtons()
+        //		openChart(name)
+        //		closeChart()
+        //		setRange(seconds)
+        //		zoom(fromTime, toTime)
+        //		zoomBack()
+        //		fetchHistory()
+        //		seriesHandler(pv, reply, errStr)
+        //		doneHandler()
+        //		chartDrawn(chart, readout)
+        //		downloadCsv()
+        //
+        //====================== start high-level behavior description
+        //
+        //	All the pvs of the archiver database (table channel), with their description, units and
+        //	alarm limits, read with the getList request (format JSONdetails) of the Slow Controls
+        //	Dashboard supervisor. Same features as the standalone viewer epics_web_viewer.py:
+        //	- select a group of pvs (the name up to its second ':', e.g. Mu2e:calo) and filter by
+        //		words of the name or of the description
+        //	- the values of the pvs of the page are read from the controls plugin (getPvData) and
+        //		refreshed every few seconds, unless paused
+        //	- click a pv for the chart of its history, read from the archiver (getArchiveHistory):
+        //		the last period until now (refreshed), or the time range selected by dragging the
+        //		mouse in the chart; back goes to the previous range, CSV downloads the points.
+        //		A range longer than 24 h is read as samples at regular times (fast), a zoom to 24 h
+        //		or less reads all the samples again
+        //	- the url parameter pv opens the chart of that pv, e.g. ArchiverPVs.html?pv=Mu2e:calo:Chiller-0:Temp
+        //
+        //	Nothing is written to EPICS or to the archiver.
+        //
+        //====================== end high-level behavior description
+        //
+
+        /////////////////////////////////////////////////////////////////////////////////////////
+        /////////////////////////////////////////////////////////////////////////////////////////
+        var ROWS_PER_PAGE = 100;
+        var REFRESH_MS = 3000;
+        var RANGE_PRESETS = [["15 min", 900], ["1 h", 3600], ["6 h", 21600], ["24 h", 86400], ["7 d", 604800], ["30 d", 2592000]];
+        var DEFAULT_SECONDS = 3600;
+        var CHART_REFRESH_MS = 5000; 	//at least, a long time range is refreshed less often
+        var ALARM_SEVERITIES = { MINOR: 1, MAJOR: 1, INVALID: 1 };
+
+        var _channels = []; 		//{ name, description, units, lowLimit, highLimit, group, searchText }, sorted by name
+        var _channelOfName = {};
+        var _matching = []; 		//the channels of the selected group that match the filter
+        var _rows = []; 			//the channels of the page
+        var _values = {}; 			//pv name => { Timestamp, Value, Status, Severity } from the controls plugin
+        var _page = 0;
+        var _poll = { timer: 0, serial: 0 };
+        var _chart;
+        var _view = {
+            name: null, seconds: DEFAULT_SECONDS, 	//the chart shows the last seconds, or 0 if it shows a fixed time range
+            history: [], batch: null, timer: 0, loading: false, problem: "", reduced: false, sampled: false
+        };
+
+        //=====================================================================================
+        //init called once body has loaded
+        function init() {
+            Debug.log("init() was called");
+
+            _chart = DCSChart.create(document.getElementById("chart"), { band: true, onDraw: chartDrawn, onZoom: zoom });
+            makeRangeButtons();
+
+            var filterTimer = 0;
+            document.getElementById("filter").oninput = function () {
+                window.clearTimeout(filterTimer);
+                filterTimer = window.setTimeout(applyFilter.bind(null, true /*firstPage*/), 400);
+            };
+            document.getElementById("group").onchange = applyFilter.bind(null, true /*firstPage*/);
+            document.getElementById("onlyAlarms").onchange = drawTable;
+            document.getElementById("pause").onchange = poll;
+            document.getElementById("previousPage").onclick = function () { if (_page > 0) { --_page; applyFilter(); } };
+            document.getElementById("nextPage").onclick = function () { ++_page; applyFilter(); };
+            document.getElementById("back").onclick = zoomBack;
+            document.getElementById("csv").onclick = downloadCsv;
+            document.getElementById("close").onclick = closeChart;
+            window.addEventListener("resize", function () {
+                document.documentElement.style.setProperty("--header-height", document.getElementById("header").offsetHeight + "px");
+                DCSChart.draw(_chart);
+            });
+            document.documentElement.style.setProperty("--header-height", document.getElementById("header").offsetHeight + "px");
+
+            loadChannels();
+        } //end init()
+
+        //=====================================================================================
+        //addCell ~~
+        //	Note: always textContent, since the text comes from outside of ots
+        function addCell(rowEl, text, className) {
+            var cellEl = rowEl.insertCell(-1);
+            cellEl.textContent = text === undefined || text === null ? "" : text;
+            if (className) cellEl.className = className;
+            return cellEl;
+        } //end addCell()
+
+        //=====================================================================================
+        function showProblem(problem) {
+            var problemEl = document.getElementById("problem");
+            problemEl.textContent = problem || "";
+            problemEl.classList.toggle("problem", !!problem);
+        } //end showProblem()
+
+        /////////////////////////////////////////////////////////////////////////////////////////
+        //channel list
+
+        //=====================================================================================
+        function loadChannels() {
+            document.getElementById("status").textContent = "loading the pvs of the archiver...";
+            DesktopContent.XMLHttpRequest("Request?RequestType=getList",
+                "format=JSONdetails",
+                channelsHandler /*returnHandler*/,
+                0 /*reqParam*/,
+                0 /*progressHandler*/,
+                true /*callHandlerOnErr*/,
+                true /*doNotShowLoadingOverlay*/);
+        } //end loadChannels()
+
+        //=====================================================================================
+        //channelsHandler ~~
+        //	the reply is { channels: [[name, description, units, lowLimit, highLimit], ...], problem }
+        function channelsHandler(req, reqParam, errStr) {
+            var reply;
+            if (!errStr) {
+                try {
+                    errStr = DesktopContent.getXMLValue(req, "Error") || "";
+                    if (!errStr) reply = JSON.parse(DesktopContent.getXMLValue(req, "JSON"));
+                    if (!errStr && !Array.isArray(reply.channels))
+                        errStr = "the controls plugin does not give the channel details (e.g., not the EPICS plugin)";
+                }
+                catch (e) {
+                    errStr = "Illegal pv list from server: " + e;
+                }
+            }
+            if (errStr || reply.problem) {
+                showProblem("The pvs of the archiver could not be read: " + (errStr || reply.problem));
+                document.getElementById("status").textContent = "";
+                return;
+            }
+
+            _channels = reply.channels.map(function (channel) {
+                return {
+                    name: channel[0], description: channel[1], units: channel[2].trim(),
+                    lowLimit: typeof channel[3] == "number" ? channel[3] : NaN,
+                    highLimit: typeof channel[4] == "number" ? channel[4] : NaN,
+                    group: groupOf(channel[0]), searchText: (channel[0] + " " + channel[1]).toLowerCase()
+                };
+            });
+            _channels.forEach(function (channel) { _channelOfName[channel.name] = channel; });
+
+            makeGroups();
+            applyFilter(true /*firstPage*/);
+
+            var pv = DesktopContent.getParameter(0, "pv");
+            if (pv) openChart(pv);
+        } //end channelsHandler()
+
+        //=====================================================================================
+        //groupOf ~~
+        //	returns the group of the pv: its name up to the second ':' (e.g. Mu2e:calo), or the
+        //	first part of the names in other formats (e.g. TEST of TEST_RackTemps_TEST_1_0/temperature)
+        function groupOf(name) {
+            var parts = name.split(":");
+            if (parts.length >= 3) return parts[0] + ":" + parts[1];
+            return name.split(/[:_\/]/)[0];
+        } //end groupOf()
+
+        //=====================================================================================
+        //makeGroups ~~
+        //	one option for each group, with its count of pvs
+        function makeGroups() {
+            var countOfGroup = {};
+            _channels.forEach(function (channel) { countOfGroup[channel.group] = (countOfGroup[channel.group] || 0) + 1; });
+
+            var groupEl = document.getElementById("group");
+            groupEl.textContent = "";
+            var optionEl = groupEl.appendChild(document.createElement("option"));
+            optionEl.value = "";
+            optionEl.textContent = "all groups (" + _channels.length + ")";
+            Object.keys(countOfGroup).sort().forEach(function (group) {
+                optionEl = groupEl.appendChild(document.createElement("option"));
+                optionEl.value = group;
+                optionEl.textContent = group + " (" + countOfGroup[group] + ")";
+            });
+        } //end makeGroups()
+
+        //=====================================================================================
+        //applyFilter ~~
+        //	selects the channels of the group that match all the words of the filter, and the page
+        function applyFilter(firstPage) {
+            var group = document.getElementById("group").value;
+            var words = document.getElementById("filter").value.toLowerCase().split(/\s+/).filter(Boolean);
+            _matching = _channels.filter(function (channel) {
+                return (!group || channel.group == group) &&
+                    words.every(function (word) { return channel.searchText.indexOf(word) >= 0; });
+            });
+
+            var pageCount = Math.max(1, Math.ceil(_matching.length / ROWS_PER_PAGE));
+            _page = firstPage ? 0 : Math.max(0, Math.min(_page, pageCount - 1));
+            _rows = _matching.slice(_page * ROWS_PER_PAGE, (_page + 1) * ROWS_PER_PAGE);
+            document.getElementById("pageLabel").textContent = "page " + (_page + 1) + " / " + pageCount;
+
+            drawTable();
+            poll();
+        } //end applyFilter()
+
+        /////////////////////////////////////////////////////////////////////////////////////////
+        //live values
+
+        //=====================================================================================
+        //poll ~~
+        //	reads the values of the channels of the page, and again every REFRESH_MS unless paused
+        function poll() {
+            window.clearTimeout(_poll.timer);
+            var serial = ++_poll.serial; //the replies to older requests are ignored
+            if (!_rows.length) return;
+
+            DesktopContent.XMLHttpRequest("Request?RequestType=getPvData",
+                "pvList=" + _rows.map(function (channel) { return encodeURIComponent(channel.name); }).join(",") + ",", //the server expects a comma after each pv
+                pollHandler /*returnHandler*/,
+                serial /*reqParam*/,
+                0 /*progressHandler*/,
+                true /*callHandlerOnErr*/,
+                true /*doNotShowLoadingOverlay*/);
+        } //end poll()
+
+        //=====================================================================================
+        //pollHandler ~~
+        //	the reply is { pv: { Timestamp, Value, Status, Severity }, ... }
+        function pollHandler(req, serial, errStr) {
+            if (serial != _poll.serial) return;
+
+            if (!errStr) {
+                try {
+                    errStr = DesktopContent.getXMLValue(req, "Error") || "";
+                    if (!errStr) {
+                        //the values may hold control characters, that are illegal in JSON
+                        var reply = JSON.parse((DesktopContent.getXMLValue(req, "JSON") || "{}").replace(/[\u0000-\u001f]/g, " "));
+                        for (var name in reply) _values[name] = reply[name];
+                    }
+                }
+                catch (e) {
+                    errStr = "Illegal values from server: " + e;
+                }
+            }
+            showProblem(errStr ? "The values could not be read (e.g., the controls plugin is busy): " + errStr : "");
+            drawTable();
+
+            if (!document.getElementById("pause").checked)
+                _poll.timer = window.setTimeout(poll, REFRESH_MS);
+        } //end pollHandler()
+
+        //=====================================================================================
+        //drawTable ~~
+        //	one row for each channel of the page, with its live value
+        function drawTable() {
+            var onlyAlarms = document.getElementById("onlyAlarms").checked;
+            var alarmCount = 0, disconnectedCount = 0;
+            var bodyEl = document.createElement("tbody");
+            bodyEl.id = "tableBody";
+
+            _rows.forEach(function (channel) {
+                var value = _values[channel.name];
+                var known = value && value.Value != "NF";
+                var connected = known && value.Status != "DC" && value.Value != "N/A";
+                var severity = connected && ALARM_SEVERITIES[value.Severity] ? value.Severity : "";
+                if (severity) ++alarmCount;
+                if (value && !connected) ++disconnectedCount;
+                if (onlyAlarms && (!value || (connected && !severity))) return;
+
+                var rowEl = bodyEl.insertRow(-1);
+                rowEl.className = (value && !connected ? "disconnected" : severity.toLowerCase()) +
+                    (channel.name == _view.name ? " selected" : "");
+                rowEl.onclick = openChart.bind(null, channel.name);
+                addCell(rowEl, channel.name);
+                addCell(rowEl, !value ? "..." : !known ? "not known to the controls plugin" : connected ? value.Value : "not connected", "value");
+                addCell(rowEl, channel.units);
+                addCell(rowEl, severity ? value.Status + " " + severity : "");
+                var time = connected ? Number(value.Timestamp) : NaN;
+                addCell(rowEl, time > 0 ? DCSChart.timeText(time * 1000) : "");
+                addCell(rowEl, channel.description, "description");
+            });
+
+            var oldBodyEl = document.getElementById("tableBody");
+            oldBodyEl.parentNode.replaceChild(bodyEl, oldBodyEl);
+            document.getElementById("status").textContent = _matching.length + " matching, " + _rows.length + " on this page, " +
+                alarmCount + " in alarm, " + disconnectedCount + " not connected - " + new Date().toLocaleTimeString();
+        } //end drawTable()
+
+        /////////////////////////////////////////////////////////////////////////////////////////
+        //chart
+
+        //=====================================================================================
+        //makeRangeButtons ~~
+        //	one button for each time range until now
+        function makeRangeButtons() {
+            var buttonsEl = document.getElementById("rangeButtons");
+            RANGE_PRESETS.forEach(function (preset) {
+                var buttonEl = buttonsEl.appendChild(document.createElement("button"));
+                buttonEl.textContent = preset[0];
+                buttonEl.rangeSeconds = preset[1];
+                buttonEl.onclick = function () {
+                    _view.history = [];
+                    setRange(preset[1]);
+                };
+            });
+        } //end makeRangeButtons()
+
+        //=====================================================================================
+        //openChart ~~
+        //	opens the chart of the pv
+        function openChart(name) {
+            var channel = _channelOfName[name] || { name: name, description: "", units: "", lowLimit: NaN, highLimit: NaN };
+            _view.name = name;
+            _view.history = [];
+            _chart.series = [{ name: name, color: DCSChart.COLORS[0], points: [], units: channel.units }];
+            _chart.lowLimit = channel.lowLimit;
+            _chart.highLimit = channel.highLimit;
+
+            document.getElementById("chartTitle").textContent = name;
+            document.getElementById("chartDescription").textContent = (channel.units ? "[" + channel.units + "]  " : "") + channel.description;
+            document.getElementById("chartPanel").classList.add("open");
+            document.body.classList.add("chartOpen");
+            drawTable(); //marks the selected row
+            setRange(_view.seconds || DEFAULT_SECONDS);
+        } //end openChart()
+
+        //=====================================================================================
+        function closeChart() {
+            window.clearTimeout(_view.timer);
+            if (_view.batch) _view.batch.cancelled = true;
+            _view.name = null;
+            document.getElementById("chartPanel").classList.remove("open");
+            document.body.classList.remove("chartOpen");
+            drawTable();
+        } //end closeChart()
+
+        //=====================================================================================
+        //setRange ~~
+        //	the chart shows the last seconds until now and is refreshed, or the fixed range if seconds is 0
+        function setRange(seconds) {
+            _view.seconds = seconds;
+            var buttonEls = document.getElementById("rangeButtons").children;
+            for (var i = 0; i < buttonEls.length; ++i)
+                buttonEls[i].classList.toggle("active", buttonEls[i].rangeSeconds == seconds);
+            fetchHistory();
+        } //end setRange()
+
+        //=====================================================================================
+        //zoom ~~
+        //	called when a time range (ms) was selected with the mouse in the chart
+        function zoom(fromTime, toTime) {
+            if (toTime - fromTime < 2000) return; //not below 2 s
+            _view.history.push({ seconds: _view.seconds, viewFrom: _chart.viewFrom, viewTo: _chart.viewTo });
+            _chart.viewFrom = fromTime;
+            _chart.viewTo = toTime;
+            setRange(0);
+        } //end zoom()
+
+        //=====================================================================================
+        //zoomBack ~~
+        //	goes back to the time range before the last zoom
+        function zoomBack() {
+            var previous = _view.history.pop();
+            if (!previous) return;
+            _chart.viewFrom = previous.viewFrom;
+            _chart.viewTo = previous.viewTo;
+            setRange(previous.seconds);
+        } //end zoomBack()
+
+        //=====================================================================================
+        //fetchHistory ~~
+        //	starts to read the history of the pv from the archiver
+        function fetchHistory() {
+            window.clearTimeout(_view.timer);
+            if (_view.batch) _view.batch.cancelled = true; //ignore the reply to the previous request
+            if (!_view.name) return;
+
+            if (_view.seconds) {
+                _chart.viewTo = Date.now();
+                _chart.viewFrom = _chart.viewTo - _view.seconds * 1000;
+            }
+            _view.loading = true;
+            _view.problem = "";
+            _view.batch = DCSChart.fetchHistory([_view.name], _chart.viewFrom / 1000, _chart.viewTo / 1000,
+                seriesHandler, doneHandler);
+            DCSChart.draw(_chart);
+        } //end fetchHistory()
+
+        //=====================================================================================
+        function seriesHandler(pv, reply, errStr) {
+            if (pv != _view.name) return;
+            if (errStr) {
+                _view.problem = "History request failed: " + errStr;
+                return;
+            }
+            _view.problem = reply.archiveProblem ? "Archiver history: " + reply.archiveProblem : "";
+            _view.reduced = !!reply.reducedToBuckets;
+            _view.sampled = !!reply.sampled;
+            _chart.series[0].points = reply.points;
+            if (reply.units) _chart.series[0].units = reply.units;
+            if (typeof reply.lowLimit == "number") _chart.lowLimit = reply.lowLimit;
+            if (typeof reply.highLimit == "number") _chart.highLimit = reply.highLimit;
+            DCSChart.draw(_chart);
+        } //end seriesHandler()
+
+        //=====================================================================================
+        function doneHandler() {
+            _view.loading = false;
+            DCSChart.draw(_chart);
+
+            if (_view.seconds && _view.name) //a long time range changes slowly
+                _view.timer = window.setTimeout(fetchHistory, Math.max(CHART_REFRESH_MS, _view.seconds * 1000 / 400));
+        } //end doneHandler()
+
+        //=====================================================================================
+        //chartDrawn ~~
+        //	called after the chart was drawn: shows the value at the mouse position, or the latest one
+        function chartDrawn(chart, readout) {
+            var series = chart.series[0];
+            var noteEl = document.getElementById("chartNote");
+            noteEl.classList.toggle("problem", !!_view.problem);
+            if (!series) return;
+
+            if (_view.problem)
+                noteEl.textContent = _view.problem;
+            else if (_view.loading && !readout.hasData)
+                noteEl.textContent = "loading...";
+            else if (!readout.hasData)
+                noteEl.textContent = "no archived values in this time range (or not a number)";
+            else {
+                var value = readout.values[0];
+                noteEl.textContent = (readout.pointerInPlot ? "value at " : "latest value, ") + DCSChart.timeText(readout.time) + ": " +
+                    DCSChart.valueText(value) + (value !== null && series.units ? " " + series.units : "") +
+                    (_view.reduced ? "  -  many points: line = mean, band = minimum to maximum, zoom in for single samples" : "") +
+                    (_view.sampled ? "  -  long range: one sample every " + Math.round((_chart.viewTo - _chart.viewFrom) / 300 / 60000) +
+                        " min, zoom to 24 h or less for all the samples" : "") +
+                    (_view.seconds ? "" : "  -  fixed time range, click a period to follow again");
+            }
+        } //end chartDrawn()
+
+        //=====================================================================================
+        //downloadCsv ~~
+        //	saves the points of the chart as a csv file
+        function downloadCsv() {
+            var series = _chart.series[0];
+            if (!series) return;
+            var lines = ["time,epoch_seconds,value,minimum,maximum"];
+            series.points.forEach(function (point) {
+                lines.push([new Date(point[0]).toISOString(), (point[0] / 1000).toFixed(3)].concat(point.slice(1, 4).map(function (value) {
+                    return value === null || value === undefined ? "" : value;
+                })).join(","));
+            });
+            var linkEl = document.createElement("a");
+            linkEl.href = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
+            linkEl.download = series.name.replace(/[^A-Za-z0-9_.-]/g, "_") + ".csv";
+            linkEl.click();
+            URL.revokeObjectURL(linkEl.href);
+        } //end downloadCsv()
+
+    </script>
+</head>
+
+<body onload='//init() called by DesktopContent.js'>
+
+    <div id="header">
+        <span id="title">Archiver PVs</span>
+        <select id="group" title="Group of pvs (the name up to its second ':')"></select>
+        <input id="filter" type="search" placeholder="filter by name or description">
+        <label title="Show only the pvs of the page that are in alarm or not connected"><input id="onlyAlarms" type="checkbox"> only alarms / not connected</label>
+        <span><button id="previousPage">&lt;</button> <span id="pageLabel"></span> <button id="nextPage">&gt;</button></span>
+        <label title="Stop refreshing the values"><input id="pause" type="checkbox"> pause</label>
+        <span id="status"></span>
+    </div>
+    <div id="problem"></div>
+
+    <table>
+        <thead><tr><th>PV</th><th>Value</th><th>Units</th><th>Alarm</th><th>Last update</th><th>Description</th></tr></thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+    <div id="footer">The pvs of the archiver database. Values from the ots controls plugin, refreshed every 3 s. Click a pv for the chart of its history.</div>
+
+    <div id="chartPanel">
+        <div id="chartHeader">
+            <span id="chartTitle"></span><span id="chartDescription"></span>
+            <span id="rangeButtons"></span>
+            <button id="back" title="Go back to the time range before the last zoom">&#8592; back</button>
+            <span class="hint">from the archiver, local time - drag in the chart to zoom</span>
+            <span class="spacer"></span>
+            <button id="csv" title="Download the points of the chart">CSV</button>
+            <button id="close">close</button>
+        </div>
+        <div id="chartNote"></div>
+        <div id="chart"></div>
+    </div>
+
+</body>
+</html>
