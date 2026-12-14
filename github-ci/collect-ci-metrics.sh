@@ -58,7 +58,7 @@ for REPO in "${packages_with_ci[@]}"; do
   ISSUES_URL=$(echo "https://github.com/Mu2e/$REPO/issues")
   OPEN_PRS=$(gh pr list -R "$FULL_NAME" --state open --limit 1000 --json number --jq 'length' || echo 0)
   PRS_URL=$(echo "https://github.com/Mu2e/$REPO/pulls")
-  REPO_INFO=$(gh repo view "$FULL_NAME" --json isPrivate,updatedAt)
+  REPO_INFO=$(gh repo view "$FULL_NAME" --json isPrivate,pushedAt)
 
   #echo "Add missing Issues and PRs to Project"
   gh issue list -R "$FULL_NAME" --search "no:project" --state all --limit 1000 --json url \
@@ -159,7 +159,7 @@ for REPO in "${packages_without_ci[@]}"; do
   ISSUES_URL=$(echo "https://github.com/Mu2e/$REPO/issues")
   OPEN_PRS=$(gh pr list -R "$FULL_NAME" --state open --limit 1000 --json number --jq 'length' || echo 0)
   PRS_URL=$(echo "https://github.com/Mu2e/$REPO/pulls")
-  REPO_INFO=$(gh repo view "$FULL_NAME" --json isPrivate,updatedAt)
+  REPO_INFO=$(gh repo view "$FULL_NAME" --json isPrivate,pushedAt)
 
   FORMAT_STATUS=$(gh run list -R "$FULL_NAME" --limit 1 --json conclusion,createdAt,event,name,status,updatedAt,url --workflow mu2e-format-single-pkg.yml -q '.[0]')
   WHITESPACE_STATUS=$(gh run list -R "$FULL_NAME" --limit 1 --json conclusion,createdAt,event,name,status,updatedAt,url --workflow git-whitespace.yml -q '.[0]')
