@@ -36,7 +36,7 @@ DCSLinks.serviceBase = function (port, gatewayPort) {
     if (DCSLinks.FROM_GATEWAY)
         return gatewayPort ? "https://" + DCSLinks.PAGE_HOST + ":" + gatewayPort : "";
     return "http://" + (DCSLinks.FROM_LOCALHOST ? "localhost" : DCSLinks.DCS_HOST) + ":" + port;
-} //end DCSLinks.serviceBase()
+}; //end DCSLinks.serviceBase()
 
 DCSLinks.GRAFANA_BASE = DCSLinks.serviceBase(3000, DCSLinks.GATEWAY_GRAFANA_PORT);
 DCSLinks.GRAFANA_URL = DCSLinks.GRAFANA_BASE + "/d/"; 					//dashboards
