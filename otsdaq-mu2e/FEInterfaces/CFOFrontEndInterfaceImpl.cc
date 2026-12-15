@@ -1754,6 +1754,7 @@ void CFOFrontEndInterface::configure(void)
 	if(isFirstIteration())
 	{
 		recordTimeAlive();
+		cacheFirmwareRunConditions();
 		resetConfigPhase();
 		timing_chain_first_substep_ = -1;
 	}
