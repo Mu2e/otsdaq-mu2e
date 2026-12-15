@@ -11,4 +11,5 @@ build-linux-*
 spack-build-*
 UserWebGUI/ServiceData
 UserWebGUI/WebGUI_*
+UserWebGUI/UserWebGUI
 _codeql*

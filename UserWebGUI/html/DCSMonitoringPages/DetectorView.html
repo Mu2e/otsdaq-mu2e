@@ -152,7 +152,8 @@
         var SEVERITY_CLASS = { "NO_ALARM": "ok", "MINOR": "minor", "MAJOR": "major", "INVALID": "invalid" };
         var STATE_COLOR = {
             "ok": "rgb(0, 200, 0)", "minor": "rgb(255, 225, 0)", "major": "rgb(255, 40, 40)",
-            "invalid": "rgb(255, 0, 255)", "stale": "rgb(130, 130, 130)", "unknown": "rgb(70, 76, 88)"
+            "invalid": "rgb(255, 0, 255)", "stale": "rgb(130, 130, 130)", "unknown": "rgb(70, 76, 88)",
+            "switchedoff": "rgb(60, 100, 160)"
         };
         var EDGE_COLOR = "rgb(28, 31, 37)";
         var HOVER_COLOR = "white";
@@ -627,7 +628,10 @@
             var stateOfKey = {};
             var counts = {};
             for (var k = 0; k < panel.keys.length; ++k) {
-                var state = stateOfKey[panel.keys[k]] = stateOf(panel.pvOfKey[panel.keys[k]]);
+                var state = stateOf(panel.pvOfKey[panel.keys[k]]);
+                //a channel that is switched off without alarm is not shown as a good one
+                if (state == "ok" && commandState(panel, panel.keys[k]) == "off") state = "switchedoff";
+                stateOfKey[panel.keys[k]] = state;
                 counts[state] = (counts[state] || 0) + 1;
             }
             context.globalAlpha = image && _showPicture ? PICTURE_CELL_ALPHA : 1;
@@ -679,6 +683,7 @@
                 (counts.major ? ", " + counts.major + " alarm" : "") +
                 (counts.minor ? ", " + counts.minor + " warning" : "") +
                 (counts.invalid ? ", " + counts.invalid + " invalid" : "") +
+                (counts.switchedoff ? ", " + counts.switchedoff + " switched off" : "") +
                 (pendingCount ? ", waiting for " + pendingCount + " to switch" : "") +
                 (panel.failedCount ? ", " + panel.failedCount + " did not switch" : "");
             panel.noteEl.classList.toggle("problem", !!panel.failedCount);
@@ -1074,6 +1079,7 @@
             for (var p = 0; p < _panels.length; ++p)
                 _panels[p].commandEl.style.display = _canCommand ? "" : "none";
             document.getElementById("commandHint").style.display = _canCommand ? "" : "none";
+            document.getElementById("switchedOffLegend").style.display = _view.command ? "" : "none";
         } //end commandInfoHandler()
 
         //=====================================================================================
@@ -1215,6 +1221,7 @@
             <span class="swatch invalid"></span>Invalid
             <span class="swatch stale"></span>Stale
             <span class="swatch unknown"></span>Undefined state
+            <span id="switchedOffLegend" style="display: none"><span class="swatch switchedoff"></span>Switched off</span>
             <span class="hint">click a channel to select its line in the chart</span>
             <span class="hint" id="commandHint" style="display: none">double click a channel to switch it on or off</span>
         </div>
