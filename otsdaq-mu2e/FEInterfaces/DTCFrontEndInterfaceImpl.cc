@@ -740,6 +740,7 @@ void DTCFrontEndInterface::registerFEMacros(void)
 	        "Block Null Heartbeats to ALL ROCs (Default := false)",
 	        "Resequence Non-null Events for ALL ROCs (Default := false)",
 	        "Set Auto-Gen DRP per ROC (Default := false)",
+	        "Set ROC as DCS-only (Default := false)",
 	    },
 	    std::vector<std::string>{"Result"},
 	    1,  // requiredUserPermissions
@@ -762,7 +763,16 @@ void DTCFrontEndInterface::registerFEMacros(void)
 	    "Autogenerate "
 	    "DRP bit (register 0x9100 bit 23) is automatically cleared when per-ROC mode is "
 	    "enabled, as the global override must be off for per-ROC control to take "
-	    "effect.");
+	    "effect."
+	    "\n\n"
+	    "Set ROC as DCS-only: the target ROC link(s) only carry DCS requests and replies "
+	    "(bits [31:26] of register 0x9114, one bit per link). No heartbeats, event window "
+	    "markers or data requests are sent to that ROC, and the data readout does not wait "
+	    "for it, while the other ROCs of the DTC take data as before. Link RX/TX enable is "
+	    "set for a DCS-only link (needed for DCS), in the same register write as the "
+	    "DCS-only bit, so the setting can be changed during a run without sending data "
+	    "requests to that ROC. False clears DCS-only mode, after the link RX/TX enable has "
+	    "been set as requested.");
 
 	registerFEMacroFunction(
 	    "ROC Write",  // feMacroName
@@ -2916,9 +2926,7 @@ void DTCFrontEndInterface::configureEventBuildingMode(int step)
 	const bool hasRealROCs = has_real_roc_flow_;
 	__FE_COUT__ << "DTC " << getInterfaceUID() << " classified as '"
 	            << (hasRealROCs ? "w/ real ROCs" : "w/o real ROCs") << "' ("
-	            << (has_real_roc_flow_ ? real_roc_flow_reason_
-	                                   : "all ROCs emulated or none")
-	            << ")" << __E__;
+	            << real_roc_flow_reason_ << ")" << __E__;
 	const int myClockPhase =
 	    hasRealROCs ? CFOandDTCCoreVInterface::CONFIG_PHASE_ESTABLISH_CLOCKS_B
 	                : CFOandDTCCoreVInterface::CONFIG_PHASE_ESTABLISH_CLOCKS_A;
@@ -6601,7 +6609,8 @@ void DTCFrontEndInterface::SetupROCs(__ARGS__)
 		    __GET_ARG_IN__("Resequence Non-null Events for ALL ROCs (Default := false)",
 		                   bool,
 		                   false),
-		    __GET_ARG_IN__("Set Auto-Gen DRP per ROC (Default := false)", bool, false));
+		    __GET_ARG_IN__("Set Auto-Gen DRP per ROC (Default := false)", bool, false),
+		    __GET_ARG_IN__("Set ROC as DCS-only (Default := false)", bool, false));
 
 		if(result.size())
 			result += ", ";
@@ -6625,12 +6634,14 @@ std::string DTCFrontEndInterface::SetupROCs(
     uint32_t                       size,
     bool                           blockNullHeartbeats,
     bool                           resequenceNonNullEvents,
-    bool                           autoGenDRPPerROC)
+    bool                           autoGenDRPPerROC,
+    std::optional<bool>            dcsOnlyLink)
 {
 	__FE_COUTV__(rocLinkIndex);
 	__FE_COUTV__(rocRxTxEnable);
 	__FE_COUTV__(rocTimingEnable);
 	__FE_COUTV__(rocEmulationEnable);
+	__FE_COUTV__(dcsOnlyLink.value_or(false));
 
 	if(rocLinkIndex > 5 && rocLinkIndex != DTC_Link_ID(-1))
 	{
@@ -6638,12 +6649,17 @@ std::string DTCFrontEndInterface::SetupROCs(
 		__FE_SS_THROW__;
 	}
 
+	// DCS-only on: set the DCS-only bit together with RX/TX enable (one write) before
+	//	anything else enables the link, so it never gets data requests (safe during a run)
+	if(dcsOnlyLink.value_or(false))
+		setDCSOnlyLinks(rocLinkIndex, true);
+
 	for(DTC_Link_ID link =
 	        (rocLinkIndex == DTC_Link_ID(-1) ? DTC_Link_ID(0) : rocLinkIndex);
 	    link <= (rocLinkIndex == DTC_Link_ID(-1) ? DTC_Link_ID(5) : rocLinkIndex);
 	    ++link)
 	{
-		if(rocRxTxEnable)
+		if(rocRxTxEnable || dcsOnlyLink.value_or(false))  // a DCS-only link needs RX/TX for DCS
 			getDTC()->EnableLink(link);
 		else
 			getDTC()->DisableLink(link);
@@ -6707,9 +6723,46 @@ std::string DTCFrontEndInterface::SetupROCs(
 	    ++link)
 		getDTC()->SetAutoGenDRPPerLink(link, autoGenDRPPerROC);
 
+	// DCS-only off: clear the bit last, after RX/TX enable was set as requested above,
+	//	so a link that is being disabled does not get data requests first
+	if(dcsOnlyLink.has_value() && !*dcsOnlyLink)
+		setDCSOnlyLinks(rocLinkIndex, false);
+
 	return getDTC()->FormattedRegDump(0, getDTC()->formattedROCEmulationFunctions_);
 
 }  // end SetEmulatedROCEventFragmentSize()
+
+//========================================================================
+// setDCSOnlyLinks
+//	Set or clear DCS-only mode (bits [31:26] of 0x9114) of one ROC link, or all ROC links (-1).
+//	A DCS-only link only carries DCS requests and replies: no heartbeats, markers or data
+//	requests, and the readout does not wait for that ROC. Setting it also sets RX/TX
+//	enable in the same write. Each change is read back.
+void DTCFrontEndInterface::setDCSOnlyLinks(DTCLib::DTC_Link_ID rocLinkIndex, bool dcsOnly)
+{
+	for(DTC_Link_ID link =
+	        (rocLinkIndex == DTC_Link_ID(-1) ? DTC_Link_ID(0) : rocLinkIndex);
+	    link <= (rocLinkIndex == DTC_Link_ID(-1) ? DTC_Link_ID(5) : rocLinkIndex);
+	    ++link)
+	{
+		if(getDTC()->ReadDCSOnlyLink(link) == dcsOnly)
+			continue;  // already as requested
+
+		__FE_COUT__ << (dcsOnly ? "Setting" : "Clearing") << " DCS-only mode of ROC link "
+		            << link << __E__;
+		getDTC()->SetDCSOnlyLink(link, dcsOnly);
+
+		bool dcsOnlyReadBack = getDTC()->ReadDCSOnlyLink(link);
+		if(dcsOnlyReadBack != dcsOnly)
+		{
+			__FE_SS__ << "The DCS-only bit of ROC link " << link << " reads back "
+			          << (dcsOnlyReadBack ? "set" : "clear") << " after it was "
+			          << (dcsOnly ? "set" : "cleared")
+			          << ". Does the DTC firmware have the DCS-only mode?" << __E__;
+			__FE_SS_THROW__;
+		}
+	}
+}  // end setDCSOnlyLinks()
 
 //========================================================================
 void DTCFrontEndInterface::configureHardwareDevMode(__ARGS__)
@@ -7153,8 +7206,10 @@ void DTCFrontEndInterface::DTCInstantiate()
 		has_real_roc_flow_    = false;
 		real_roc_flow_reason_ = "";
 
-		// Check EnableROCConfigureStep first — when explicitly false, it overrides
-		// all other classification rules and forces the no-ROC path.
+		// EnableROCConfigureStep explicitly false forces the no-ROC path only when an
+		// active CFO is in this subsystem (the CFO subsystem's instance of a DTC does not
+		// own the ROC links). In a subsystem without an active CFO (detector subsystem)
+		// the override is not applied and the ROC rules below decide.
 		bool enableROCConfigureStep = true;  // default: allow other rules to decide
 		try
 		{
@@ -7166,11 +7221,16 @@ void DTCFrontEndInterface::DTCInstantiate()
 		{
 		}
 
-		if(!enableROCConfigureStep)
+		const bool activeCFOInSubsystem = subsystemHasCFO();
+		__FE_COUTV__(enableROCConfigureStep);
+		__FE_COUTV__(activeCFOInSubsystem);
+
+		if(!enableROCConfigureStep && activeCFOInSubsystem)
 		{
-			// Explicit opt-out — skip real-ROC classification entirely
+			// Explicit opt-out in the CFO subsystem — skip real-ROC classification entirely
 			has_real_roc_flow_    = false;
-			real_roc_flow_reason_ = "EnableROCConfigureStep=false";
+			real_roc_flow_reason_ =
+			    "EnableROCConfigureStep=false and active CFO in this subsystem";
 		}
 		else
 		{
@@ -7219,17 +7279,22 @@ void DTCFrontEndInterface::DTCInstantiate()
 
 			if(!has_real_roc_flow_)
 			{
-				// EnableROCConfigureStep is true (checked above) — use it as final rule
-				has_real_roc_flow_    = true;
-				real_roc_flow_reason_ = "EnableROCConfigureStep is true";
+				if(enableROCConfigureStep)
+				{
+					// EnableROCConfigureStep is true — use it as final rule
+					has_real_roc_flow_    = true;
+					real_roc_flow_reason_ = "EnableROCConfigureStep is true";
+				}
+				else
+					real_roc_flow_reason_ =
+					    "EnableROCConfigureStep=false and all ROCs emulated or none";
 			}
 		}
 
 	}  // end create roc mask
 
 	__FE_COUT__ << "Real ROC flow: " << (has_real_roc_flow_ ? "YES" : "NO")
-	            << (has_real_roc_flow_ ? " (" + real_roc_flow_reason_ + ")" : "")
-	            << __E__;
+	            << " (" << real_roc_flow_reason_ << ")" << __E__;
 
 	// DTC firmware design version must match ReadDesignDate()_ReadVivadoVersion() [ ignoring ReadDesignVersionNumber() for now ]
 	// for example the string might be "Jun/13/2023 16:00	raw-data: 0x23061316" + "_22.1"

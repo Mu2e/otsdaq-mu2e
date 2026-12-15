@@ -396,7 +396,10 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 	                      uint32_t                       size,
 	                      bool                           blockNullHeartbeats     = false,
 	                      bool                           resequenceNonNullEvents = false,
-	                      bool                           autoGenDRPPerROC        = false);
+	                      bool                           autoGenDRPPerROC        = false,
+	                      std::optional<bool>            dcsOnlyLink = std::nullopt /* unset := leave unchanged */);
+	void        setDCSOnlyLinks(DTCLib::DTC_Link_ID rocLinkIndex /* -1 := all ROC links */,
+	                            bool                dcsOnly);
 	void        ReadROC(__ARGS__);
 	void        ROCFirmwareInventory(__ARGS__);
 	void        ListFirmwareDirectory(__ARGS__);

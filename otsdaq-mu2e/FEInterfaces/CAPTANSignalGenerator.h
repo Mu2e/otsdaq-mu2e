@@ -30,9 +30,10 @@ class CAPTANSignalGenerator : public FEVInterface,
 	bool running(void) override;
 
 	virtual void universalRead(char* address, char* readValue) override;
+	std::string  getRunConditions(void) override;  ///< RTF firmware version, clock source, time alive
 	virtual void universalWrite(char* address, char* writeValue) override;
 
-	void Reset(__ARGS__);
+	void getStatus(__ARGS__);
 	void getFirmwareVersion(__ARGS__);
 	void getPulsePeriod(__ARGS__);
 	void setPulsePeriod(__ARGS__);
@@ -42,21 +43,30 @@ class CAPTANSignalGenerator : public FEVInterface,
 	void setupBurstMode(__ARGS__);
 
   private:
+	uint64_t    readRegister(uint64_t registerAddress);
+	std::string formatFirmwareVersion(uint64_t firmwareVersionWord) const;
+	std::string formatFirmwareVersionDate(uint64_t firmwareVersionWord) const;
+
+	uint64_t firmwareVersionWord_     = 0;      ///< RTF_VERSION read at Configure
+	bool     firmwareVersionWordRead_ = false;  ///< true once RTF_VERSION was read
+
+	// Registers of the RTF firmware, from RTF_Register_Map.md (TDAQFirmware repository, RTF/docs),
+	//	production (MC2) build. The OEI protocol decodes only the low 8 address bits;
+	//	reads of unmapped addresses return 0 and writes to them are ignored.
+	//	The pulse generator registers (ManualMode, PulseCount, LowPulseWidth) are inactive
+	//	on the production build; they act on the test-stand (HEERC) build.
+	//	On the test-stand build SecondsAlive moves to 0x24 (0x20 becomes the LVDS select).
 	enum RTF_Register : uint64_t
 	{
-		// READ ONLY REGISTERS
-		FirmwareVersion          = 0x0,
-		ManualModeStatus         = 0x1,
-		TriggerPeriod            = 0x2,
-		ClockSourcePLL           = 0x3,
-		PLLCounterLossLock200MHz = 0x4,
-		PLLCounterLossLockRF0    = 0x5,
-
-		// WRITE ONLY REGISTERS
-		ManualMode       = 0x9,
-		BurstCount       = 0xA,
-		TriggerFrequency = 0xB,
-		GlobalReset      = 0xC,
+		FirmwareVersion     = 0x00,  // R   60-bit BCD word YYYY_MM_DD_HH_VVV_L_T
+		OscillatorDone      = 0x04,  // R   bit 0: 1 = oscillator programming done
+		ManualMode          = 0x08,  // RW  bit 0: 0 = auto (free-running), 1 = manual (external trigger)
+		PulseCount          = 0x0C,  // RW  32-bit signed burst size, a write also fires a burst
+		LowPulseWidth       = 0x10,  // RW  32-bit low pulse width in counts (10 ns per count)
+		ClockSource         = 0x14,  // R   bit 0: 0 = local oscillator, 1 = CFO 40 MHz
+		Pll0LossLockCounter = 0x18,  // R   16-bit loss-of-lock counter, PLL 0
+		Pll1LossLockCounter = 0x1C,  // R   16-bit loss-of-lock counter, PLL 1
+		SecondsAlive        = 0x20,  // R   32-bit uptime in seconds
 	};
 
   public:  // FEMacro 'varTest' generated, Oct-11-2018 11:36:28, by 'admin' using
