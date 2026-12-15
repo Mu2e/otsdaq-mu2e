@@ -58,11 +58,11 @@ void DBRunInfo::openDbConnection()
 	//	otherwise libpq reports a confusing error like: could not translate host name "port="
 	{
 		std::string missingVariables;
-		auto checkVariable = [&missingVariables](const char* variableName,
-		                                         const char* variableValue) {
+		auto        checkVariable = [&missingVariables](const char* variableName,
+		                                                const char* variableValue) {
 			if(std::string(variableValue).empty())
-				missingVariables += std::string(missingVariables.size() ? ", " : "") +
-				                    variableName;
+				missingVariables +=
+				    std::string(missingVariables.size() ? ", " : "") + variableName;
 		};
 		checkVariable("OTSDAQ_RUNINFO_DATABASE_HOST", dbhost_);
 		checkVariable("OTSDAQ_RUNINFO_DATABASE_PORT", dbport_);
@@ -70,11 +70,12 @@ void DBRunInfo::openDbConnection()
 		checkVariable("OTSDAQ_RUNINFO_DATABASE_PWD", dbpwd_);
 		if(missingVariables.size())
 		{
-			__SS__ << "Run Info database environment variables are not set: "
-			       << missingVariables
-			       << ". Are you sure the DB environment variables have been setup? (e.g. "
-			          "source db_setup_ots.sh before starting ots)"
-			       << __E__;
+			__SS__
+			    << "Run Info database environment variables are not set: "
+			    << missingVariables
+			    << ". Are you sure the DB environment variables have been setup? (e.g. "
+			       "source db_setup_ots.sh before starting ots)"
+			    << __E__;
 			__SS_THROW__;
 		}
 	}
@@ -93,8 +94,8 @@ void DBRunInfo::openDbConnection()
 
 	if(PQstatus(runInfoDbConn_) != CONNECTION_OK)
 	{
-		__SS__ << "Connection failed to Run Info database '" << dbname_ << "' at " << dbhost_
-		       << ":" << dbport_ << " as user '" << dbuser_
+		__SS__ << "Connection failed to Run Info database '" << dbname_ << "' at "
+		       << dbhost_ << ":" << dbport_ << " as user '" << dbuser_
 		       << "'. Are you sure the DB environment variables have been setup? "
 		          "(OTSDAQ_RUNINFO_DATABASE_*, e.g. from db_setup_ots.sh)\n"
 		       << PQerrorMessage(runInfoDbConn_) << std::endl;
