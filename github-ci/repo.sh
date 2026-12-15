@@ -35,6 +35,7 @@ packages_without_ci=(
   "daq-operations"
   "daq-docker"
   "otsdaq-mu2e-config"
+  "otsdaq-mu2e-web"
   "TDAQFirmware"
   "mu2e-spack"
   "mu2e-tdaq-suite"
