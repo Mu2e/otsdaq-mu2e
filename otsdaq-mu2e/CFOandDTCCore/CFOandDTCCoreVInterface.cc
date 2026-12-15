@@ -2581,8 +2581,8 @@ void CFOandDTCCoreVInterface::cacheFirmwareRunConditions(void)
 	}
 	catch(const std::exception& e)
 	{
-		__FE_COUT__ << "Could not read the design date to identify CFO firmware: " << e.what()
-		            << __E__;
+		__FE_COUT__ << "Could not read the design date to identify CFO firmware: "
+		            << e.what() << __E__;
 	}
 	if(isCFOFirmware)
 	{
@@ -2592,7 +2592,8 @@ void CFOandDTCCoreVInterface::cacheFirmwareRunConditions(void)
 	else
 	{
 		cacheField("firmware_design_type", [&] { return registers->ReadDesignType(); });
-		cacheField("firmware_link_speed", [&] { return registers->ReadDesignLinkSpeed(); });
+		cacheField("firmware_link_speed",
+		           [&] { return registers->ReadDesignLinkSpeed(); });
 	}
 	cacheField("vivado_version", [&] { return registers->ReadVivadoVersionNumber(); });
 	cacheField("device_uid", [&] { return registers->getDeviceUID(); });
