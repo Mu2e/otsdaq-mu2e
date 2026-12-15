@@ -33,30 +33,17 @@ ROCCoreVInterface::ROCCoreVInterface(const std::string&       rocUID,
 	__FE_COUT__ << "ROCCoreVInterface instantiated with link: " << linkID_
 	            << " and EventWindowDelayOffset = " << delay_ << __E__;
 
-	//enforce ROC firmware design version check, if exists in config
-	std::string expectedDesignVersion = "";
+	//ROC firmware design version to enforce, if exists in config
+	//	(checked by the parent DTC in checkExpectedFirmwareVersion(), since the readback
+	//	needs thisDTC_ and the inheriting class getFirmwareVersion(), neither ready in this constructor)
 	try
 	{
-		expectedDesignVersion =
+		expectedFirmwareVersion_ =
 		    getSelfNode().getNode("ExpectedFirmwareVersion").getValue();
 	}
 	catch(const std::runtime_error& e)
 	{
 		//ignoring missing field, so not enforcing firmware version
-	}
-
-	if(expectedDesignVersion != "")
-	{
-		std::string designVersionReadback = getFirmwareVersion();
-		__FE_COUTV__(designVersionReadback);
-
-		if(expectedDesignVersion != designVersionReadback)
-		{
-			__FE_SS__ << "ROC firmware design version '" << designVersionReadback
-			          << "' does not match required version '" << expectedDesignVersion
-			          << __E__;
-			__FE_SS_THROW__;
-		}
 	}
 
 	registerFEMacroFunction(
@@ -94,6 +81,29 @@ ROCCoreVInterface::~ROCCoreVInterface(void)
 
 	__GEN_COUT__ << "Destructed." << __E__;
 }  // end destructor()
+
+//==================================================================================================
+// checkExpectedFirmwareVersion
+//	Called by the parent DTC during configure, after thisDTC_ is set and the ROC link is
+//	ready, so getFirmwareVersion() is the inheriting class implementation reading the ROC.
+void ROCCoreVInterface::checkExpectedFirmwareVersion(void)
+{
+	if(expectedFirmwareVersion_ == "")
+		return;  //not enforced
+
+	std::string designVersionReadback = getFirmwareVersion();
+	__FE_COUTV__(designVersionReadback);
+
+	if(expectedFirmwareVersion_ != designVersionReadback)
+	{
+		__FE_SS__ << "ROC firmware design version '" << designVersionReadback
+		          << "' does not match required version '" << expectedFirmwareVersion_
+		          << "'" << __E__;
+		__FE_SS_THROW__;
+	}
+	__FE_COUT__ << "ROC firmware design version matches required version '"
+	            << expectedFirmwareVersion_ << "'" << __E__;
+}  // end checkExpectedFirmwareVersion()
 
 //==================================================================================================
 void ROCCoreVInterface::writeRegister(DTCLib::roc_address_t address,
