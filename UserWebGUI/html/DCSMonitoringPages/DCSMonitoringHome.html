@@ -10,6 +10,7 @@
     <script type="text/JavaScript" src="/WebPath/js/Globals.js"></script>
     <script type="text/JavaScript" src="/WebPath/js/Debug.js"></script>
     <script type="text/JavaScript" src="/WebPath/js/DesktopContent.js"></script>
+    <script type="text/JavaScript" src="/WebPath/UserWebPath/js/DCSLinks.js"></script>
 
     <script>
 
@@ -27,10 +28,10 @@
         /////////////////////////////////////////////////////////////////////////////////////////
 
         var PAGES_PATH = "/WebPath/UserWebPath/html/DCSMonitoringPages/";
-        var GRAFANA_URL = "http://localhost:3000/d/";
-        var GRAFANA_FOLDER_URL = "http://localhost:3000/dashboards/f/";
+        var GRAFANA_URL = DCSLinks.GRAFANA_URL; //see DCSLinks.js
+        var GRAFANA_FOLDER_URL = DCSLinks.GRAFANA_FOLDER_URL;
         var ARCHIVER_PVS_URL = PAGES_PATH + "ArchiverPVs.html";
-        var ARCHIVE_ENGINE_URL = "http://localhost:4812/main"; //as in the menu of DCSMonitoring.html
+        var ARCHIVE_ENGINE_URL = DCSLinks.ARCHIVE_ENGINE_URL; //empty if not reachable from here
         var ARCHIVER_STATUS_PERIOD_MS = 30000; //the plugin repeats the check at most every minute
 
         //one tile per subsystem: without a url the subsystem has no page yet,
@@ -67,7 +68,14 @@
                 document.getElementById("archiver").classList.toggle("open");
             };
             document.getElementById("archiverPvsLink").onclick = navigateToPage.bind(null, ARCHIVER_PVS_URL);
-            document.getElementById("archiveEngineLink").href = ARCHIVE_ENGINE_URL;
+            var engineLinkEl = document.getElementById("archiveEngineLink");
+            if (ARCHIVE_ENGINE_URL)
+                engineLinkEl.href = ARCHIVE_ENGINE_URL;
+            else { //e.g., from the gateway proxy, which has no port for the archive engine
+                engineLinkEl.removeAttribute("target");
+                engineLinkEl.classList.add("unavailable");
+                engineLinkEl.textContent = "Archive engine status: only from the DCS network or through an ssh tunnel";
+            }
             loadArchiverStatus();
         } //end init()
 

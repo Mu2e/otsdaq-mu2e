@@ -31,6 +31,7 @@ body 				{ margin: 0; font-family: 'Inconsolata', monospace; font-size: 14px; ba
 #archiverLinks 		{ display: flex; align-items: center; gap: 12px; margin-top: 6px; }
 #archiverLinks button { padding: 2px 8px; font: inherit; font-size: 12px; color: inherit; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 4px; background-color: rgb(55, 60, 70); }
 #archiverLinks a 	{ font-size: 12px; color: rgb(140, 180, 255); }
+#archiverLinks a.unavailable { color: rgb(140, 140, 140); }
 .problem 			{ color: rgb(255, 120, 120); }
 
 #summary 			{ padding: 10px 12px 0 12px; font-size: 12px; color: rgb(170, 170, 170); }
