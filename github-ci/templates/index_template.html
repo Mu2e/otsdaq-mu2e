@@ -93,7 +93,7 @@
                 {% endif %}
             </td>
             <td>
-                <span class="duration-{{repo.repo_info.updatedAt | get_time_class}}">{{repo.repo_info.updatedAt | format_time}}</span>
+                <span class="duration-{{repo.repo_info.pushedAt | get_time_class}}">{{repo.repo_info.pushedAt | format_time}}</span>
             </td>
             <td><a href="https://github.com/Mu2e/{{ repo.repo }}/issues">{{ repo.open_issues }}</a></td>
             <td><a href="https://github.com/Mu2e/{{ repo.repo }}/pulls">{{ repo.open_prs }}</a></td>
@@ -208,7 +208,7 @@
                 {% endif %}
             </td>
             <td>
-                <span class="duration-{{repo.repo_info.updatedAt | get_time_class}}">{{repo.repo_info.updatedAt | format_time}}</span>
+                <span class="duration-{{repo.repo_info.pushedAt | get_time_class}}">{{repo.repo_info.pushedAt | format_time}}</span>
             </td>
             <td><a href="https://github.com/Mu2e/{{ repo.repo }}/issues">{{ repo.open_issues }}</a></td>
             <td><a href="https://github.com/Mu2e/{{ repo.repo }}/pulls">{{ repo.open_prs }}</a></td>
