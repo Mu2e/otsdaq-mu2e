@@ -56,6 +56,9 @@ class CFOandDTCCoreVInterface : public FEVInterface
 	virtual mu2edev*                     getDevice(void)             = 0;
 	virtual DTCLib::CFOandDTC_Registers* getCFOandDTCRegisters(void) = 0;
 
+	/// firmware identity cached at Configure (cacheFirmwareRunConditions), recorded with each run
+	virtual std::string getRunConditions(void) override;
+
 	// DTC specific items
 	//----------------
 	// void  								configureJitterAttenuator	(void);
@@ -71,6 +74,7 @@ class CFOandDTCCoreVInterface : public FEVInterface
 	void     recordTimeAlive();
 	void     testAndUpdateTimeAlive(const std::string& transitionName);
 	void     testRTFClockInEventBuildingMode(const std::string& transitionName);
+	void     cacheFirmwareRunConditions(void);  ///< re-reads the firmware identity into runConditions_ (first iteration of every Configure)
 
 	/// UIDs of enabled FE interfaces of the given plugin type in this subsystem's config tree
 	/// (FE macros can only reach FEs in the same subsystem, so this is also the reach of the CFO).
@@ -110,6 +114,8 @@ class CFOandDTCCoreVInterface : public FEVInterface
 	uint32_t    lastTimeAliveValue_    = 0;
 	time_t      lastTimeAliveReadTime_ = 0;  // only re-read if >= +2 seconds have elapsed
 
+	std::map<std::string /*field*/, std::string /*value*/> runConditions_;  // firmware identity, replaced at every Configure
+
 	unsigned int configPhaseBaseIteration_ = (unsigned int)-1;
 
 	// Configure subsystem-iteration passes for EventBuildingMode. Each subsystem runs its
@@ -117,6 +123,12 @@ class CFOandDTCCoreVInterface : public FEVInterface
 	// boundary is synchronized across subsystems by the top-level Gateway.
 	static const unsigned int CONFIG_SUBSYSTEM_ITERATION_CFO_SUBSYSTEM      = 0;  // CFO + any DTCs in the CFO's subsystem
 	static const unsigned int CONFIG_SUBSYSTEM_ITERATION_DETECTOR_SUBSYSTEM = 1;  // DTCs in subsystems without a CFO
+
+	// Stop steps, ordered across subsystems (see doc/Start_and_Stop_Step_Ordering.md).
+	// The CFO stops event generation at getSystemMaxReadyForEventGenerationStopIteration();
+	// the DTCs stop this many steps after that, and the ARTDAQSupervisors one step after the
+	// DTCs (environment variable OTS_ARTDAQ_STOP_ITERATION_OFFSET = this value).
+	static const unsigned int STOP_SUBSYSTEM_ITERATION_OFFSET_DTC = 1;
 
 	// Configure phase layout for EventBuildingMode. Phases are plain-iteration offsets within
 	// one subsystem's pass (see configPhase()), not global iteration numbers.
