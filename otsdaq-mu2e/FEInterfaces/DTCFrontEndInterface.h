@@ -48,6 +48,7 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 	void         stop(void) override;
 	bool         running(void) override;
 	unsigned int getMinReadyForEventGenerationStartIteration(void) const override;
+	unsigned int getMaxReadyForEventGenerationStopIteration(void) const override;
 
 	// emulator handlers
 	//----------------
@@ -75,6 +76,11 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 		}
 		return thisDTC_;
 	};
+
+	/// DTC firmware identity (CFOandDTCCoreVInterface) plus DTC ID, link enables and the
+	/// firmware version of each ROC read at Configure, recorded with each run
+	virtual std::string getRunConditions(void) override;
+
 	inline DTCLib::DTC* getDTC(void)
 	{
 		if(!thisDTC_)
@@ -377,6 +383,8 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 
 	std::map<std::string /*ROC UID*/, std::unique_ptr<ROCCoreVInterface>> rocs_;
 	std::map<DTCLib::DTC_Link_ID, bool>                                   rocRunningStatus_;
+	std::map<std::string /*ROC UID*/, std::string /*firmware version*/>   rocFirmwareVersions_;  // read as each ROC is configured; cleared at every Configure
+	void                                                                  recordROCFirmwareVersion(const std::string& rocUID, ROCCoreVInterface& roc);
 
 	std::map<std::string /*DTC's FEMacro name*/,
 	         std::pair<std::string /*ROC UID*/, std::string /*ROC's FEMacro name*/>>
@@ -396,7 +404,10 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 	                      uint32_t                       size,
 	                      bool                           blockNullHeartbeats     = false,
 	                      bool                           resequenceNonNullEvents = false,
-	                      bool                           autoGenDRPPerROC        = false);
+	                      bool                           autoGenDRPPerROC        = false,
+	                      std::optional<bool>            dcsOnlyLink             = std::nullopt /* unset := leave unchanged */);
+	void        setDCSOnlyLinks(DTCLib::DTC_Link_ID rocLinkIndex /* -1 := all ROC links */,
+	                            bool                dcsOnly);
 	void        ReadROC(__ARGS__);
 	void        ROCFirmwareInventory(__ARGS__);
 	void        ListFirmwareDirectory(__ARGS__);
