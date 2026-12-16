@@ -10,6 +10,7 @@
     <script type="text/JavaScript" src="/WebPath/js/Globals.js"></script>
     <script type="text/JavaScript" src="/WebPath/js/Debug.js"></script>
     <script type="text/JavaScript" src="/WebPath/js/DesktopContent.js"></script>
+    <script type="text/JavaScript" src="/WebPath/UserWebPath/js/DCSLinks.js"></script>
 
     <script>
 
@@ -27,10 +28,11 @@
 
         var PAGES_PATH = "/WebPath/UserWebPath/html/DCSMonitoringPages/";
         var HOME_PAGE = PAGES_PATH + "DCSMonitoringHome.html";
-        var GRAFANA_URL = "http://localhost:3000/d/"; //dashboards of Grafana
-        var GRAFANA_FOLDER_URL = "http://localhost:3000/dashboards/f/";
+        var GRAFANA_URL = DCSLinks.GRAFANA_URL; //dashboards of Grafana, see DCSLinks.js
+        var GRAFANA_FOLDER_URL = DCSLinks.GRAFANA_FOLDER_URL;
+        var NOT_REACHABLE = "Not reachable from here: only from the DCS network or through an ssh tunnel";
 
-        //the sidebar menu: an entry with a url opens a page in the main frame,
+        //the sidebar menu: an entry with a url opens a page in the main frame (an entry without url is shown disabled),
         //	an entry with items is a collapsible group, an empty group is shown as not available yet
         var MENU = [
             { name: "Home", url: HOME_PAGE },
@@ -46,10 +48,11 @@
             ] },
             { name: "DAQ", items: [
                 { name: "DAQ-Room health", url: PAGES_PATH + "daq/DaqRoomHealth.html" },
-                { name: "DAQ-Room - Grafana", url: "http://localhost:3000/dashboards/f/repository-2710b1e/mu2e-tdaq-grafana-dashboards" },
+                { name: "DAQ-Room - Grafana", url: GRAFANA_FOLDER_URL + "repository-2710b1e/mu2e-tdaq-grafana-dashboards" },
             ] },
             { name: "DCS", items: [
-                { name: "Archiver status", url: "http://localhost:4812/main" },
+                { name: "Archiver PVs", url: PAGES_PATH + "ArchiverPVs.html" },
+                { name: "Archiver status", url: DCSLinks.ARCHIVE_ENGINE_URL },
             ] },
             { name: "STM", items: [
                 { name: "STM - Grafana", url: GRAFANA_URL + "a00484dd-afc1-45e2-92ed-0a2679dbd49/mu2estm" },
@@ -141,7 +144,12 @@
             el.className = "item";
             el.textContent = item.name;
             el.pageUrl = item.url;
-            el.onclick = openPage.bind(null, item.url);
+            if (item.url)
+                el.onclick = openPage.bind(null, item.url);
+            else {
+                el.disabled = true;
+                el.title = NOT_REACHABLE;
+            }
             _menuItemEls.push(el);
         } //end makeMenuItem()
 
