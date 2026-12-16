@@ -405,7 +405,7 @@ class DTCFrontEndInterface : public CFOandDTCCoreVInterface
 	                      bool                           blockNullHeartbeats     = false,
 	                      bool                           resequenceNonNullEvents = false,
 	                      bool                           autoGenDRPPerROC        = false,
-	                      std::optional<bool>            dcsOnlyLink = std::nullopt /* unset := leave unchanged */);
+	                      std::optional<bool>            dcsOnlyLink             = std::nullopt /* unset := leave unchanged */);
 	void        setDCSOnlyLinks(DTCLib::DTC_Link_ID rocLinkIndex /* -1 := all ROC links */,
 	                            bool                dcsOnly);
 	void        ReadROC(__ARGS__);

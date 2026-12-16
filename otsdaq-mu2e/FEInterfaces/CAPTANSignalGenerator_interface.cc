@@ -241,8 +241,9 @@ void CAPTANSignalGenerator::configure(void)
 	//	(getRunConditions), and the read checks that the RTF answers
 	firmwareVersionWord_     = readRegister(RTF_Register::FirmwareVersion);
 	firmwareVersionWordRead_ = true;
-	__FE_COUT_INFO__ << "RTF firmware version: " << formatFirmwareVersion(firmwareVersionWord_)
-	                 << " (0x" << std::hex << firmwareVersionWord_ << std::dec << ")" << __E__;
+	__FE_COUT_INFO__ << "RTF firmware version: "
+	                 << formatFirmwareVersion(firmwareVersionWord_) << " (0x" << std::hex
+	                 << firmwareVersionWord_ << std::dec << ")" << __E__;
 
 	__FE_COUT__ << "Done with ots Template configuring." << __E__;
 }
@@ -560,17 +561,27 @@ std::string ots::CAPTANSignalGenerator::formatFirmwareVersion(
 std::string ots::CAPTANSignalGenerator::formatFirmwareVersionDate(
     uint64_t firmwareVersionWord) const
 {
-	const std::vector<std::string> monthNames = {
-	    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+	const std::vector<std::string> monthNames = {"Jan",
+	                                             "Feb",
+	                                             "Mar",
+	                                             "Apr",
+	                                             "May",
+	                                             "Jun",
+	                                             "Jul",
+	                                             "Aug",
+	                                             "Sep",
+	                                             "Oct",
+	                                             "Nov",
+	                                             "Dec"};
 
-	uint64_t yearHex    = (firmwareVersionWord >> 44) & 0xFFFF;
-	uint64_t monthHex   = (firmwareVersionWord >> 36) & 0xFF;
-	uint64_t monthIndex = ((monthHex & 0xF0) >> 4) * 10 + (monthHex & 0x0F);
-	uint64_t dayHex     = (firmwareVersionWord >> 28) & 0xFF;
-	uint64_t hourHex    = (firmwareVersionWord >> 20) & 0xFF;
-	uint64_t versionHex = (firmwareVersionWord >> 8) & 0xFFF;
-	uint64_t letterHex  = (firmwareVersionWord >> 4) & 0xF;
-	uint64_t tailHex    = firmwareVersionWord & 0xF;
+	uint64_t    yearHex    = (firmwareVersionWord >> 44) & 0xFFFF;
+	uint64_t    monthHex   = (firmwareVersionWord >> 36) & 0xFF;
+	uint64_t    monthIndex = ((monthHex & 0xF0) >> 4) * 10 + (monthHex & 0x0F);
+	uint64_t    dayHex     = (firmwareVersionWord >> 28) & 0xFF;
+	uint64_t    hourHex    = (firmwareVersionWord >> 20) & 0xFF;
+	uint64_t    versionHex = (firmwareVersionWord >> 8) & 0xFFF;
+	uint64_t    letterHex  = (firmwareVersionWord >> 4) & 0xF;
+	uint64_t    tailHex    = firmwareVersionWord & 0xF;
 	std::string monthName =
 	    (monthIndex >= 1 && monthIndex <= 12) ? monthNames[monthIndex - 1] : "???";
 
@@ -601,15 +612,14 @@ std::string ots::CAPTANSignalGenerator::getRunConditions(void)
 	uint64_t secondsAlive = readRegister(RTF_Register::SecondsAlive) & 0xFFFFFFFF;
 
 	std::stringstream timeAlive;
-	timeAlive << secondsAlive << " s (" << secondsAlive / 86400 << "d " << std::setfill('0')
-	          << std::setw(2) << (secondsAlive % 86400) / 3600 << ":" << std::setw(2)
-	          << (secondsAlive % 3600) / 60 << ":" << std::setw(2) << secondsAlive % 60
-	          << ")";
+	timeAlive << secondsAlive << " s (" << secondsAlive / 86400 << "d "
+	          << std::setfill('0') << std::setw(2) << (secondsAlive % 86400) / 3600 << ":"
+	          << std::setw(2) << (secondsAlive % 3600) / 60 << ":" << std::setw(2)
+	          << secondsAlive % 60 << ")";
 
 	std::stringstream ss;
 	ss << "{\"firmwareVersion\": \"" << formatFirmwareVersion(firmwareVersionWord_)
-	   << "\", \"clockSource\": \""
-	   << (clockSource ? "CFO 40 MHz" : "local oscillator")
+	   << "\", \"clockSource\": \"" << (clockSource ? "CFO 40 MHz" : "local oscillator")
 	   << "\", \"timeAlive\": \"" << timeAlive.str() << "\"}";
 	return ss.str();
 }  // end getRunConditions()

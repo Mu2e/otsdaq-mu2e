@@ -766,12 +766,16 @@ void DTCFrontEndInterface::registerFEMacros(void)
 	    "effect."
 	    "\n\n"
 	    "Set ROC as DCS-only: the target ROC link(s) only carry DCS requests and replies "
-	    "(bits [31:26] of register 0x9114, one bit per link). No heartbeats, event window "
-	    "markers or data requests are sent to that ROC, and the data readout does not wait "
-	    "for it, while the other ROCs of the DTC take data as before. Link RX/TX enable is "
+	    "(bits [31:26] of register 0x9114, one bit per link). No heartbeats, event "
+	    "window "
+	    "markers or data requests are sent to that ROC, and the data readout does not "
+	    "wait "
+	    "for it, while the other ROCs of the DTC take data as before. Link RX/TX enable "
+	    "is "
 	    "set for a DCS-only link (needed for DCS), in the same register write as the "
 	    "DCS-only bit, so the setting can be changed during a run without sending data "
-	    "requests to that ROC. False clears DCS-only mode, after the link RX/TX enable has "
+	    "requests to that ROC. False clears DCS-only mode, after the link RX/TX enable "
+	    "has "
 	    "been set as requested.");
 
 	registerFEMacroFunction(
@@ -6766,7 +6770,8 @@ std::string DTCFrontEndInterface::SetupROCs(
 	    link <= (rocLinkIndex == DTC_Link_ID(-1) ? DTC_Link_ID(5) : rocLinkIndex);
 	    ++link)
 	{
-		if(rocRxTxEnable || dcsOnlyLink.value_or(false))  // a DCS-only link needs RX/TX for DCS
+		if(rocRxTxEnable ||
+		   dcsOnlyLink.value_or(false))  // a DCS-only link needs RX/TX for DCS
 			getDTC()->EnableLink(link);
 		else
 			getDTC()->DisableLink(link);
@@ -7335,7 +7340,7 @@ void DTCFrontEndInterface::DTCInstantiate()
 		if(!enableROCConfigureStep && activeCFOInSubsystem)
 		{
 			// Explicit opt-out in the CFO subsystem — skip real-ROC classification entirely
-			has_real_roc_flow_    = false;
+			has_real_roc_flow_ = false;
 			real_roc_flow_reason_ =
 			    "EnableROCConfigureStep=false and active CFO in this subsystem";
 		}
@@ -7400,8 +7405,8 @@ void DTCFrontEndInterface::DTCInstantiate()
 
 	}  // end create roc mask
 
-	__FE_COUT__ << "Real ROC flow: " << (has_real_roc_flow_ ? "YES" : "NO")
-	            << " (" << real_roc_flow_reason_ << ")" << __E__;
+	__FE_COUT__ << "Real ROC flow: " << (has_real_roc_flow_ ? "YES" : "NO") << " ("
+	            << real_roc_flow_reason_ << ")" << __E__;
 
 	// DTC firmware design version must match ReadDesignDate()_ReadVivadoVersion() [ ignoring ReadDesignVersionNumber() for now ]
 	// for example the string might be "Jun/13/2023 16:00	raw-data: 0x23061316" + "_22.1"
