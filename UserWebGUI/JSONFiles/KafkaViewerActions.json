@@ -1,0 +1,35 @@
+{
+	"tabs" : [
+		{
+			"label"  : "Chat",
+			"icon"   : "\uD83D\uDCAC",
+			"title"  : "Open a new chat with the Mu2e assistant (hep-genesis-agent), in a new window",
+			"url"    : "http://mu2e-worker-01.fnal.gov:8110/new/",
+			"urlByPageHost" : {
+				"localhost" : "http://localhost:8110/new/",
+				"127.0.0.1" : "http://localhost:8110/new/"
+			},
+			"target" : "_blank"
+		}
+	],
+	"actions" : [
+		{
+			"label"  : "Ask the assistant",
+			"icon"   : "💬",
+			"title"  : "Send this record to the Mu2e assistant (hep-genesis-agent), in a new tab",
+			"method" : "post",
+			"url"    : "http://mu2e-worker-01.fnal.gov:8110/new",
+			"urlByPageHost" : {
+				"localhost" : "http://localhost:8110/new",
+				"127.0.0.1" : "http://localhost:8110/new"
+			},
+			"target" : "_blank",
+			"fields" : {
+				"prompt"  : "Investigate this OTS record: explain what it means and what the shifter should do.",
+				"context" : "{id}\ntime: {time}\n{fields}",
+				"source"  : "OTS Kafka viewer",
+				"title"   : "{id}"
+			}
+		}
+	]
+}
