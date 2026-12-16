@@ -1754,6 +1754,7 @@ void CFOFrontEndInterface::configure(void)
 	if(isFirstIteration())
 	{
 		recordTimeAlive();
+		cacheFirmwareRunConditions();
 		resetConfigPhase();
 		timing_chain_first_substep_ = -1;
 	}
@@ -2764,6 +2765,28 @@ void CFOFrontEndInterface::stop(void)
 	{
 		__FE_COUT_INFO__ << "CFO stop for HW Dev mode." << __E__;
 		return;
+	}
+
+	// Stop steps are ordered across subsystems (CFO stops event generation -> DTCs stop
+	// -> artdaq stops): subsystem-iterations under a top-level, plain iterations when
+	// standalone. The CFO does not pick its own step: it stops event generation at the
+	// largest step declared by any object in the system
+	// (getMaxReadyForEventGenerationStopIteration(), collected by the top-level Gateway).
+	{
+		const unsigned int systemMaxReady =
+		    getSystemMaxReadyForEventGenerationStopIteration();
+		const unsigned int stopIteration = getSubsystemSyncStepIndex();
+		if(stopIteration < systemMaxReady)
+		{
+			__FE_COUT_INFO__ << "Delaying CFO event generation stop until stop step "
+			                 << systemMaxReady << " (now " << stopIteration << ")"
+			                 << __E__;
+			indicateSubsystemSyncStepWork();
+			return;
+		}
+		__FE_COUT_INFO__ << "Stopping CFO event generation at stop step " << stopIteration
+		                 << " (system ready-for-stop step is " << systemMaxReady << ")."
+		                 << __E__;
 	}
 
 	// Stop the run plan if AutoFixedWidthRunPlan was enabled

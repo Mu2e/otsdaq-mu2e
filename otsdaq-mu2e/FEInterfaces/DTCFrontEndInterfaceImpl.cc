@@ -2063,6 +2063,63 @@ void DTCFrontEndInterface::createROCs(void)
 }  // end createROCs()
 
 //==================================================================================================
+// recordROCFirmwareVersion
+//	Called as each ROC is configured (link ready): the ROC's own getFirmwareVersion() is read once
+//	and kept for the run record (getRunConditions). A ROC type without a version read is recorded
+//	as unavailable, never failing the Configure.
+void DTCFrontEndInterface::recordROCFirmwareVersion(const std::string& rocUID,
+                                                    ROCCoreVInterface& roc)
+{
+	try
+	{
+		rocFirmwareVersions_[rocUID] = roc.getFirmwareVersion();
+	}
+	catch(const std::exception& e)
+	{
+		rocFirmwareVersions_[rocUID] = std::string("unavailable: ") + e.what();
+	}
+}  // end recordROCFirmwareVersion()
+
+//==================================================================================================
+// getRunConditions
+//	{<firmware identity cached at Configure>, "dtc_id": ..., "link_enables": ..., "rocs": {"<ROC UID>":
+//	{"firmware_version": ...}, ...}}, recorded with each run by the Gateway's Run Info plugin.
+std::string DTCFrontEndInterface::getRunConditions(void)
+{
+	std::string runConditionsJson = CFOandDTCCoreVInterface::getRunConditions();
+	if(runConditionsJson.empty())
+		return "";  //not configured yet
+
+	std::string dtcMembers = "";
+	try
+	{
+		dtcMembers += ", \"dtc_id\": \"" + std::to_string(getDTC()->ReadDTCID()) + "\"";
+		std::stringstream linkEnables;
+		linkEnables << "0x" << std::hex << getDTC()->ReadLinkEnabledData();
+		dtcMembers += ", \"link_enables\": \"" + linkEnables.str() + "\"";
+	}
+	catch(const std::exception& e)
+	{
+		dtcMembers += ", \"dtc_registers\": \"unavailable: " +
+		              StringMacros::escapeJSONStringEntities(e.what()) + "\"";
+	}
+
+	if(rocFirmwareVersions_.size())
+	{
+		std::string rocsJson = "";
+		for(const auto& [rocUID, firmwareVersion] : rocFirmwareVersions_)
+			rocsJson += (rocsJson.size() ? ", " : "") + std::string("\"") +
+			            StringMacros::escapeJSONStringEntities(rocUID) +
+			            "\": {\"firmware_version\": \"" +
+			            StringMacros::escapeJSONStringEntities(firmwareVersion) + "\"}";
+		dtcMembers += ", \"rocs\": {" + rocsJson + "}";
+	}
+
+	// insert the DTC members before the closing brace of the core JSON object
+	return runConditionsJson.substr(0, runConditionsJson.rfind('}')) + dtcMembers + "}";
+}  // end getRunConditions()
+
+//==================================================================================================
 void DTCFrontEndInterface::configure(void)
 try
 {
@@ -2073,6 +2130,8 @@ try
 	if(isFirstIteration())
 	{
 		recordTimeAlive();
+		cacheFirmwareRunConditions();
+		rocFirmwareVersions_.clear();  //refilled as each ROC is configured
 		resetConfigPhase();
 		configSubsystemIterationTurn_ = (unsigned int)-1;
 		timing_chain_first_substep_   = -1;
@@ -2773,6 +2832,7 @@ void DTCFrontEndInterface::configureCommon(void)
 				__FE_SS_THROW__;
 			}
 			roc.second->checkExpectedFirmwareVersion();
+			recordROCFirmwareVersion(roc.first, *roc.second);
 			roc.second->configure();
 		}  //end roc configure loop
 	}
@@ -3590,7 +3650,12 @@ void DTCFrontEndInterface::configureEventBuildingMode(int step)
 							__FE_SS_THROW__;
 						}
 						if(!linkEmulated)  //no real ROC firmware behind an emulated link
+						{
 							roc.second->checkExpectedFirmwareVersion();
+							recordROCFirmwareVersion(roc.first, *roc.second);
+						}
+						else
+							rocFirmwareVersions_[roc.first] = "emulated link";
 					}
 
 					roc.second->configure();
@@ -4051,6 +4116,32 @@ void DTCFrontEndInterface::stop(void)
 	if(skipInit_)
 		return;
 	__FE_COUTV__(transitionStr);
+
+	// Stop steps are ordered across subsystems (CFO stops event generation -> DTCs stop
+	// -> artdaq stops): subsystem-iterations under a top-level, plain iterations when
+	// standalone. Event generation stops at the system ready-for-stop step; the DTC stops
+	// STOP_SUBSYSTEM_ITERATION_OFFSET_DTC steps after that. In hardware development mode
+	// this DTC is the event generator (CFO emulation), so it stops at the system step itself.
+	{
+		const unsigned int systemMaxReady =
+		    getSystemMaxReadyForEventGenerationStopIteration();
+		const unsigned int dtcStopIteration =
+		    systemMaxReady +
+		    (operatingMode_ == CFOandDTCCoreVInterface::CONFIG_MODE_HARDWARE_DEV
+		         ? 0
+		         : CFOandDTCCoreVInterface::STOP_SUBSYSTEM_ITERATION_OFFSET_DTC);
+		const unsigned int stopIteration = getSubsystemSyncStepIndex();
+		if(stopIteration < dtcStopIteration)
+		{
+			__FE_COUT_INFO__ << "Delaying DTC stop until stop step " << dtcStopIteration
+			                 << " (now " << stopIteration
+			                 << ", event generation stops at step " << systemMaxReady
+			                 << ")" << __E__;
+			indicateSubsystemSyncStepWork();
+			return;
+		}
+		__FE_COUT_INFO__ << "Stopping DTC at stop step " << stopIteration << __E__;
+	}
 
 	// Make sure Slow Controls polling is on after the run. start() pauses it for
 	// the start sequence and running() resumes it a few seconds into the run; this
@@ -4641,6 +4732,22 @@ unsigned int DTCFrontEndInterface::getMinReadyForEventGenerationStartIteration(v
 	}
 	return maxIteration;
 }  // end getMinReadyForEventGenerationStartIteration()
+
+//==============================================================================
+// The Stop step by which this DTC and its ROCs are ready for event generation to stop.
+//	The DTC itself needs nothing before event generation stops (0); a ROC can ask for more.
+unsigned int DTCFrontEndInterface::getMaxReadyForEventGenerationStopIteration(void) const
+{
+	unsigned int maxIteration = 0;
+	for(const auto& rocPair : rocs_)
+	{
+		unsigned int rocIteration =
+		    rocPair.second->getMaxReadyForEventGenerationStopIteration();
+		if(rocIteration > maxIteration)
+			maxIteration = rocIteration;
+	}
+	return maxIteration;
+}  // end getMaxReadyForEventGenerationStopIteration()
 
 //==============================================================================
 bool DTCFrontEndInterface::running(void)
