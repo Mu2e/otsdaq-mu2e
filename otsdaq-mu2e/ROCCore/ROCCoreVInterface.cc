@@ -126,20 +126,26 @@ try
 }  // end readRegister()
 catch(...)
 {
-	__SS__ << "read exception caught: \n\n" << StringMacros::stackTrace() << __E__;
+	// A failed read is reported once, by the caller that handles it: the stack trace
+	//	goes into the exception message instead of a printout here.
+	__FE_SS__ << "ROC register read failed (link " << std::dec << linkID_
+	          << ", address 0x" << std::hex << address << std::dec << "). ";
 	try
 	{
 		throw;
-	}  //one more try to printout extra info
+	}
 	catch(const std::exception& e)
 	{
-		ss << "Exception message: " << e.what();
+		ss << "Exception message: " << e.what() << "\n\n"
+		   << StringMacros::stackTrace() << __E__;
+		__SS_ONLY_THROW__;
 	}
 	catch(...)
 	{
+		__FE_COUT_ERR__ << ss.str() << "Unknown exception.\n\n"
+		                << StringMacros::stackTrace() << __E__;
+		throw;
 	}
-	__FE_COUT_ERR__ << ss.str();
-	throw;
 }  // end readRegister() catch
 
 //==================================================================================================
@@ -224,7 +230,7 @@ uint16_t ROCCoreVInterface::readROCRegister(uint16_t address)
 	}
 	catch(...)
 	{
-		__FE_COUT_ERR__ << "DTC failed DCS read" << __E__;
+		// not reported here: the exception has the details and is reported by the caller
 		// read_data = -999;
 		throw;
 	}

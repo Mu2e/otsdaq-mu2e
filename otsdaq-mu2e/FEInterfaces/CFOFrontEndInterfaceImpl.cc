@@ -2784,9 +2784,9 @@ void CFOFrontEndInterface::stop(void)
 			indicateSubsystemSyncStepWork();
 			return;
 		}
-		__FE_COUT_INFO__ << "Stopping CFO event generation at stop step "
-		                 << stopIteration << " (system ready-for-stop step is "
-		                 << systemMaxReady << ")." << __E__;
+		__FE_COUT_INFO__ << "Stopping CFO event generation at stop step " << stopIteration
+		                 << " (system ready-for-stop step is " << systemMaxReady << ")."
+		                 << __E__;
 	}
 
 	// Stop the run plan if AutoFixedWidthRunPlan was enabled

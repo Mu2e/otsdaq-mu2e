@@ -54,12 +54,23 @@ CAPTANSignalGenerator::CAPTANSignalGenerator(
 	    1);                                            // requiredUserPermissions
 	*/
 	registerFEMacroFunction(
-	    "Reset",
-	    static_cast<FEVInterface::frontEndMacroFunction_t>(&CAPTANSignalGenerator::Reset),
-	    std::vector<std::string>{},  // inputs parameters
-	    std::vector<std::string>{},  // output parameters
-	    1                            // requiredUserPermissions
-	);
+	    "Get Status",  // feMacroName
+	    static_cast<FEVInterface::frontEndMacroFunction_t>(
+	        &CAPTANSignalGenerator::getStatus),  // feMacroFunction
+	    std::vector<std::string>{},              // namesOfInputArgs
+	    std::vector<std::string>{"Oscillator Done",
+	                             "Clock Source",
+	                             "PLL 0 Loss Lock Count",
+	                             "PLL 1 Loss Lock Count",
+	                             "Seconds Alive"},  // namesOfOutputArgs
+	    1,                                          // requiredUserPermissions
+	    "*",
+	    "Reads the RTF status registers. "
+	    "'Oscillator Done' is 1 when the oscillator programming is done. "
+	    "'Clock Source' is 0 for the local oscillator and 1 for the CFO 40 MHz clock. "
+	    "The PLL loss lock counts are the loss-of-lock events of PLL 0 and PLL 1. "
+	    "'Seconds Alive' is the uptime since the FPGA was configured "
+	    "(on the test-stand firmware this register is at a different address).");
 
 	registerFEMacroFunction(
 	    "Get Firmware Version",  // feMacroName
@@ -83,7 +94,8 @@ CAPTANSignalGenerator::CAPTANSignalGenerator(
 	    "Returns the clock period of the pulse trigger in microseconds. "
 	    "The 'Low Pulse Width' is the number of clock cycles the trigger stays low. "
 	    "The amount of time the pulse is high is hard coded in firmware (10 clock "
-	    "cycles).");
+	    "cycles). "
+	    "Only active on the test-stand firmware, not on the production (MC2) firmware.");
 
 	registerFEMacroFunction(
 	    "Get Manual Mode",  // feMacroName
@@ -94,8 +106,10 @@ CAPTANSignalGenerator::CAPTANSignalGenerator(
 	    1,                                           // requiredUserPermissions
 	    "*",
 	    "Reads the mode of the pulse generator. "
-	    "When mode = 1, the RTF pauses all pulses. "
-	    "When mode = 0, the RTF runs continuous pulses.");
+	    "When mode = 0, the RTF runs auto (free-running) pulses. "
+	    "When mode = 1, the RTF is in manual mode and pulses only on a trigger "
+	    "(such as a burst count write). "
+	    "Only active on the test-stand firmware, not on the production (MC2) firmware.");
 
 	registerFEMacroFunction(
 	    "Set Manual Mode",  // feMacroName
@@ -106,8 +120,10 @@ CAPTANSignalGenerator::CAPTANSignalGenerator(
 	    1,                                           // requiredUserPermissions
 	    "*",
 	    "Sets the mode of the pulse generator. "
-	    "When mode = 1, the RTF pauses all pulses. "
-	    "When mode = 0, the RTF runs continuous pulses.");
+	    "When mode = 0, the RTF runs auto (free-running) pulses. "
+	    "When mode = 1, the RTF is in manual mode and pulses only on a trigger "
+	    "(such as a burst count write). "
+	    "Only active on the test-stand firmware, not on the production (MC2) firmware.");
 
 	registerFEMacroFunction(
 	    "Set Burst Mode",  // feMacroName
@@ -117,9 +133,10 @@ CAPTANSignalGenerator::CAPTANSignalGenerator(
 	    std::vector<std::string>{},                   // namesOfOutputArgs
 	    1,                                            // requiredUserPermissions
 	    "*",
-	    "Creates a burst of pulses. "
-	    "The RTF stops all pulses after the last count. "
-	    "Set manual mode to 0 to run continous pulses.");
+	    "Sets manual mode to 1 and writes the burst count, which fires a burst of "
+	    "that many pulses (0 to 2147483647). "
+	    "Set manual mode to 0 to run continuous pulses again. "
+	    "Only active on the test-stand firmware, not on the production (MC2) firmware.");
 
 	registerFEMacroFunction(
 	    "Set Pulse Period",  // feMacroName
@@ -130,7 +147,8 @@ CAPTANSignalGenerator::CAPTANSignalGenerator(
 	    std::vector<std::string>{},                    // namesOfOutputArgs
 	    1,                                             // requiredUserPermissions
 	    "*",
-	    "Sets the pulse generator’s trigger period.");
+	    "Sets the pulse generator’s trigger period. "
+	    "Only active on the test-stand firmware, not on the production (MC2) firmware.");
 
 	universalAddressSize_ = 8;
 	universalDataSize_    = 8;
@@ -218,6 +236,14 @@ void CAPTANSignalGenerator::configure(void)
 
 	// Run Configure Sequence Commands
 	FEVInterface::runSequenceOfCommands("LinkToConfigureSequence");
+
+	// read the firmware version once per Configure: it is recorded with each run
+	//	(getRunConditions), and the read checks that the RTF answers
+	firmwareVersionWord_     = readRegister(RTF_Register::FirmwareVersion);
+	firmwareVersionWordRead_ = true;
+	__FE_COUT_INFO__ << "RTF firmware version: "
+	                 << formatFirmwareVersion(firmwareVersionWord_) << " (0x" << std::hex
+	                 << firmwareVersionWord_ << std::dec << ")" << __E__;
 
 	__FE_COUT__ << "Done with ots Template configuring." << __E__;
 }
@@ -446,20 +472,51 @@ void ots::CAPTANSignalGenerator::universalWrite(char* address, char* writeValue)
 }  // end universalWrite()
 
 //==============================================================================
-void ots::CAPTANSignalGenerator::Reset(__ARGS__)
+// readRegister
+//	read one 64-bit RTF register through the OEI protocol
+uint64_t ots::CAPTANSignalGenerator::readRegister(uint64_t registerAddress)
 {
 	char*       address = new char[universalAddressSize_]{0};
-	char*       data    = new char[universalDataSize_]{0};
-	std::string sendBuffer;
+	std::string readBuffer, sendBuffer;
 
-	uint64_t resetData    = 0;
-	uint64_t macroAddress = RTF_Register::GlobalReset;
-	memcpy(address, &macroAddress, universalAddressSize_);
-	memcpy(data, &resetData, universalDataSize_);
+	memcpy(address, &registerAddress, sizeof(registerAddress));
 
-	OtsUDPFirmwareCore::writeAdvanced(sendBuffer, address, data, 1 /*size*/);
-	OtsUDPHardware::write(sendBuffer);  // data request
-}  // end Reset()
+	OtsUDPFirmwareCore::readAdvanced(sendBuffer, address, 1 /*size*/);
+	OtsUDPHardware::read(sendBuffer, readBuffer);  // data reply
+
+	uint64_t registerValue;
+	memcpy(&registerValue, readBuffer.substr(2).data(), universalDataSize_);
+
+	delete[] address;  // free the memory
+	return registerValue;
+}  // end readRegister()
+
+//==============================================================================
+void ots::CAPTANSignalGenerator::getStatus(__ARGS__)
+{
+	__FE_COUT__ << "# of input args = " << argsIn.size() << __E__;
+	__FE_COUT__ << "# of output args = " << argsOut.size() << __E__;
+
+	uint64_t oscillatorDone = readRegister(RTF_Register::OscillatorDone) & 0x1;
+	uint64_t clockSource    = readRegister(RTF_Register::ClockSource) & 0x1;
+	uint64_t pllZeroLossLockCount =
+	    readRegister(RTF_Register::Pll0LossLockCounter) & 0xFFFF;
+	uint64_t pllOneLossLockCount =
+	    readRegister(RTF_Register::Pll1LossLockCounter) & 0xFFFF;
+	uint64_t secondsAlive = readRegister(RTF_Register::SecondsAlive) & 0xFFFFFFFF;
+
+	__FE_COUTV__(oscillatorDone);
+	__FE_COUTV__(clockSource);
+	__FE_COUTV__(pllZeroLossLockCount);
+	__FE_COUTV__(pllOneLossLockCount);
+	__FE_COUTV__(secondsAlive);
+
+	__SET_ARG_OUT__("Oscillator Done", oscillatorDone);
+	__SET_ARG_OUT__("Clock Source", clockSource);
+	__SET_ARG_OUT__("PLL 0 Loss Lock Count", pllZeroLossLockCount);
+	__SET_ARG_OUT__("PLL 1 Loss Lock Count", pllOneLossLockCount);
+	__SET_ARG_OUT__("Seconds Alive", secondsAlive);
+}  // end getStatus()
 
 //==============================================================================
 void ots::CAPTANSignalGenerator::getFirmwareVersion(__ARGS__)
@@ -469,51 +526,103 @@ void ots::CAPTANSignalGenerator::getFirmwareVersion(__ARGS__)
 	for(auto& argIn : argsIn)
 		__FE_COUT__ << argIn.first << ": " << argIn.second << __E__;
 
-	std::map<std::string, uint64_t> macroArgs;
-	char*                           address = new char[universalAddressSize_]{0};
-	std::string                     readBuffer, sendBuffer;
+	firmwareVersionWord_     = readRegister(RTF_Register::FirmwareVersion);
+	firmwareVersionWordRead_ = true;
 
-	uint64_t macroAddress = RTF_Register::FirmwareVersion;
-	memcpy(address, &macroAddress, sizeof(macroAddress));
+	std::string firmwareVersion = formatFirmwareVersionDate(firmwareVersionWord_);
+	__FE_COUTV__(firmwareVersion);
+	__SET_ARG_OUT__("Firmware Version Date", firmwareVersion);
+}  // end getFirmwareVersion()
 
-	OtsUDPFirmwareCore::readAdvanced(sendBuffer, address, 1 /*size*/);
-	OtsUDPHardware::read(sendBuffer, readBuffer);  // data reply
+//==============================================================================
+// formatFirmwareVersion
+//	RTF_VERSION is a 60-bit BCD word YYYY_MM_DD_HH_VVV_L_T:
+//	[59:44] year, [43:36] month, [35:28] day, [27:20] hour,
+//	[19:8] version (minute and sub-version), [7:4] letter, [3:0] tail (F = production MC2 build).
+//	Returns the form used in the RTF documentation, e.g. 2026_12_02_14_23_1_B_F
+std::string ots::CAPTANSignalGenerator::formatFirmwareVersion(
+    uint64_t firmwareVersionWord) const
+{
+	std::stringstream ss;
+	ss << std::hex << std::uppercase << std::setfill('0') << std::setw(4)
+	   << ((firmwareVersionWord >> 44) & 0xFFFF) << "_" << std::setw(2)
+	   << ((firmwareVersionWord >> 36) & 0xFF) << "_" << std::setw(2)
+	   << ((firmwareVersionWord >> 28) & 0xFF) << "_" << std::setw(2)
+	   << ((firmwareVersionWord >> 20) & 0xFF) << "_" << std::setw(2)
+	   << ((firmwareVersionWord >> 12) & 0xFF) << "_" << std::setw(1)
+	   << ((firmwareVersionWord >> 8) & 0xF) << "_" << ((firmwareVersionWord >> 4) & 0xF)
+	   << "_" << (firmwareVersionWord & 0xF);
+	return ss.str();
+}  // end formatFirmwareVersion()
 
-	uint64_t macroData;
-	memcpy(&macroData, readBuffer.substr(2).data(), universalDataSize_);
+//==============================================================================
+// formatFirmwareVersionDate
+//	the readable form of the FE macro, e.g. RTF-Dec/02/2026  14:23.1bf  raw-data: 0x2026120214231bf
+std::string ots::CAPTANSignalGenerator::formatFirmwareVersionDate(
+    uint64_t firmwareVersionWord) const
+{
+	const std::vector<std::string> monthNames = {"Jan",
+	                                             "Feb",
+	                                             "Mar",
+	                                             "Apr",
+	                                             "May",
+	                                             "Jun",
+	                                             "Jul",
+	                                             "Aug",
+	                                             "Sep",
+	                                             "Oct",
+	                                             "Nov",
+	                                             "Dec"};
 
-	std::vector<std::string> mapMonth = {"Jan",
-	                                     "Feb",
-	                                     "Mar",
-	                                     "Apr",
-	                                     "May",
-	                                     "Jun",
-	                                     "Jul",
-	                                     "Aug",
-	                                     "Sep",
-	                                     "Oct",
-	                                     "Nov",
-	                                     "Dec"};
-	uint64_t                 yearHex  = (macroData >> 40) & 0xFFFF;
-	uint64_t                 monthHex = (macroData >> 32) & 0xFF;
-	uint64_t                 month_   = ((monthHex & 0xF0) >> 4) * 10 + (monthHex & 0x0F);
-	uint64_t                 dayHex   = (macroData >> 24) & 0xFF;
-	uint64_t                 hourHex  = (macroData >> 16) & 0xFF;
+	uint64_t    yearHex    = (firmwareVersionWord >> 44) & 0xFFFF;
+	uint64_t    monthHex   = (firmwareVersionWord >> 36) & 0xFF;
+	uint64_t    monthIndex = ((monthHex & 0xF0) >> 4) * 10 + (monthHex & 0x0F);
+	uint64_t    dayHex     = (firmwareVersionWord >> 28) & 0xFF;
+	uint64_t    hourHex    = (firmwareVersionWord >> 20) & 0xFF;
+	uint64_t    versionHex = (firmwareVersionWord >> 8) & 0xFFF;
+	uint64_t    letterHex  = (firmwareVersionWord >> 4) & 0xF;
+	uint64_t    tailHex    = firmwareVersionWord & 0xF;
+	std::string monthName =
+	    (monthIndex >= 1 && monthIndex <= 12) ? monthNames[monthIndex - 1] : "???";
 
 	std::stringstream ss;
 	ss << "RTF-";
-	ss << std::hex << mapMonth.at(month_ - 1) << "/";
+	ss << monthName << "/";
 	ss << std::hex << std::setfill('0') << std::setw(2) << dayHex << "/";
 	ss << std::hex << yearHex << "  ";
-	ss << std::hex << hourHex << ":00  ";
-	ss << "raw-data: 0x" << std::hex << macroData;
+	ss << std::hex << hourHex << ":" << std::setw(2) << (versionHex >> 4) << "."
+	   << (versionHex & 0xF) << letterHex << tailHex << "  ";
+	ss << "raw-data: 0x" << std::hex << firmwareVersionWord;
+	return ss.str();
+}  // end formatFirmwareVersionDate()
 
-	std::string firmwareVersion = ss.str();
-	__FE_COUTV__(firmwareVersion);
-	__SET_ARG_OUT__("Firmware Version Date", ss.str());
+//==============================================================================
+// getRunConditions
+//	recorded with each run by the Gateway's Run Info plugin at Start
+//	(GetRunConditions over Gateway UDP shows them). Production (MC2) register layout:
+//	firmware version (read at Configure), clock source and time alive (read now).
+std::string ots::CAPTANSignalGenerator::getRunConditions(void)
+{
+	if(!firmwareVersionWordRead_)  // not configured yet: read it now
+	{
+		firmwareVersionWord_     = readRegister(RTF_Register::FirmwareVersion);
+		firmwareVersionWordRead_ = true;
+	}
+	uint64_t clockSource  = readRegister(RTF_Register::ClockSource) & 0x1;
+	uint64_t secondsAlive = readRegister(RTF_Register::SecondsAlive) & 0xFFFFFFFF;
 
-	delete[] address;  // free the memory
-}  // end getFirmwareVersion()
+	std::stringstream timeAlive;
+	timeAlive << secondsAlive << " s (" << secondsAlive / 86400 << "d "
+	          << std::setfill('0') << std::setw(2) << (secondsAlive % 86400) / 3600 << ":"
+	          << std::setw(2) << (secondsAlive % 3600) / 60 << ":" << std::setw(2)
+	          << secondsAlive % 60 << ")";
+
+	std::stringstream ss;
+	ss << "{\"firmwareVersion\": \"" << formatFirmwareVersion(firmwareVersionWord_)
+	   << "\", \"clockSource\": \"" << (clockSource ? "CFO 40 MHz" : "local oscillator")
+	   << "\", \"timeAlive\": \"" << timeAlive.str() << "\"}";
+	return ss.str();
+}  // end getRunConditions()
 
 //==============================================================================
 void ots::CAPTANSignalGenerator::getPulsePeriod(__ARGS__)
@@ -526,7 +635,7 @@ void ots::CAPTANSignalGenerator::getPulsePeriod(__ARGS__)
 	char*       address = new char[universalAddressSize_]{0};
 	std::string readBuffer, sendBuffer;
 
-	uint64_t macroAddress = RTF_Register::TriggerPeriod;
+	uint64_t macroAddress = RTF_Register::LowPulseWidth;
 	memcpy(address, &macroAddress, sizeof(macroAddress));
 
 	OtsUDPFirmwareCore::readAdvanced(sendBuffer, address, 1 /*size*/);
@@ -657,11 +766,20 @@ void ots::CAPTANSignalGenerator::setPulsePeriod(__ARGS__)
 	pulsePeriodInClocks =
 	    pulsePeriodInClocks - highPulseWidth;  // offset for when trigger is high
 
+	if(pulsePeriodInClocks > 0xFFFFFFFF)  // LOW_PULSE_WIDTH is a 32-bit register
+	{
+		__FE_SS__ << "The pulse period evaluates to " << pulsePeriodInClocks
+		          << " low pulse clocks, which does not fit in the 32-bit low pulse "
+		             "width register."
+		          << __E__;
+		__FE_SS_THROW__;
+	}
+
 	char*       address = new char[universalAddressSize_]{0};
 	char*       data    = new char[universalDataSize_]{0};
 	std::string sendBuffer;
 
-	uint64_t macroAddress = RTF_Register::TriggerFrequency;
+	uint64_t macroAddress = RTF_Register::LowPulseWidth;
 	memcpy(address, &macroAddress, sizeof(macroAddress));
 
 	__FE_COUT__ << "Sending: ";
@@ -685,6 +803,15 @@ void ots::CAPTANSignalGenerator::setupBurstMode(__ARGS__)
 	for(auto& argIn : argsIn)
 		__FE_COUT__ << argIn.first << ": " << argIn.second << __E__;
 
+	uint64_t totalPulses = __GET_ARG_IN__("Burst Count", uint64_t);
+	if(totalPulses > 0x7FFFFFFF)  // PULSE_COUNT is a 32-bit signed register
+	{
+		__FE_SS__ << "The Burst Count " << totalPulses
+		          << " does not fit in the 32-bit signed pulse count register (maximum "
+		          << 0x7FFFFFFF << ")." << __E__;
+		__FE_SS_THROW__;
+	}
+
 	char*       address = new char[universalAddressSize_]{0};
 	char*       data    = new char[universalDataSize_]{0};
 	std::string sendBuffer;
@@ -692,10 +819,9 @@ void ots::CAPTANSignalGenerator::setupBurstMode(__ARGS__)
 	uint64_t mode = 1;
 	setManualMode(mode);
 
-	uint64_t macroAddress = RTF_Register::BurstCount;
+	uint64_t macroAddress = RTF_Register::PulseCount;
 	memcpy(address, &macroAddress, sizeof(macroAddress));
 
-	uint64_t totalPulses = __GET_ARG_IN__("Burst Count", uint64_t);
 	memcpy(data, &totalPulses, universalDataSize_);
 
 	OtsUDPFirmwareCore::writeAdvanced(sendBuffer, address, data, 1 /*size*/);
@@ -716,7 +842,7 @@ void ots::CAPTANSignalGenerator::getManualMode(__ARGS__)
 	char*       address = new char[universalAddressSize_]{0};
 	std::string readBuffer, sendBuffer;
 
-	uint64_t macroAddress = RTF_Register::ManualModeStatus;
+	uint64_t macroAddress = RTF_Register::ManualMode;
 	memcpy(address, &macroAddress, sizeof(macroAddress));
 
 	OtsUDPFirmwareCore::readAdvanced(sendBuffer, address, 1 /*size*/);

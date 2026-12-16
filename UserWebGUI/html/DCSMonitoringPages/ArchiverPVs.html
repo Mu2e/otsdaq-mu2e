@@ -249,7 +249,8 @@
             if (!_rows.length) return;
 
             DesktopContent.XMLHttpRequest("Request?RequestType=getPvData",
-                "pvList=" + _rows.map(function (channel) { return encodeURIComponent(channel.name); }).join(",") + ",", //the server expects a comma after each pv
+                //the server takes the post data as is (not URI decoded), so the names are not encoded
+                "pvList=" + _rows.map(function (channel) { return channel.name; }).join(",") + ",", //the server expects a comma after each pv
                 pollHandler /*returnHandler*/,
                 serial /*reqParam*/,
                 0 /*progressHandler*/,
