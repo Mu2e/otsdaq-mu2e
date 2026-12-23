@@ -104,8 +104,8 @@ class ROCCoreVInterface : public FEVInterface
 	{
 		// thrown without the Error printout of __SS_THROW__: the DTC reads the version of every ROC
 		//	at Configure and records this text for a ROC type without a version read
-		throw std::runtime_error(
-		    "firmware version read is not implemented for this ROC type");
+		__SS__ << "firmware version read is not implemented for this ROC type";
+		__SS_ONLY_THROW__;
 		return "";
 	}  // virtual, define in inheriting children
 	void                checkExpectedFirmwareVersion(void);  // called by the parent DTC once thisDTC_ is ready and the ROC link is up
